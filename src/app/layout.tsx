@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GOVIRA CATERINGOS — Intelligent Catering Operations & Ordering",
+  title: "Govira CateringOS — Intelligent Catering Operations",
   description:
     "Enterprise Catering Management, Amazon-Style Event Menu & Logistics Ordering, Vessel Tracking, Fleet Dispatch, and Role-Based Revenue Intelligence by Govira Technologies.",
 };
