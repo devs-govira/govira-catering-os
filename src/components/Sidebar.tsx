@@ -65,22 +65,22 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"
           onClick={onClose}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-slate-800/80 bg-[#080D18] transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[264px] shrink-0 flex-col border-r border-slate-800 bg-[#0B1220] text-slate-100 transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* Brand Block matching GOVIRA LIQUOROS screenshot */}
-        <div className="flex items-center justify-between border-b border-slate-800/70 px-4 py-4">
+        <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-4">
           <div className="flex items-center gap-3">
             <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 shadow-lg shadow-teal-500/20">
               <Building2 className="h-5 w-5 text-white" />
-              <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#080D18] bg-rose-500" />
+              <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0B1220] bg-rose-500" />
             </div>
             <div>
               <div className="flex items-center gap-1 text-[15px] font-bold tracking-tight leading-none">
@@ -102,7 +102,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         </div>
 
         {/* Navigation Groups */}
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {NAV_GROUPS.map((group) => (
             <div key={group.title}>
               <div className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
@@ -122,13 +122,13 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
                       title={
                         allowed
                           ? item.label
-                          : `Restricted: Only accessible to authorized roles`
+                          : "Restricted: Only accessible to authorized roles"
                       }
                       className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13.5px] font-medium transition-all ${
                         isActive
-                          ? "border border-teal-500/35 bg-teal-500/10 text-teal-300 shadow-sm shadow-teal-950/50"
+                          ? "border border-teal-500/40 bg-teal-500/15 text-teal-300 shadow-sm"
                           : allowed
-                            ? "border border-transparent text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                            ? "border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white"
                             : "cursor-not-allowed border border-transparent text-slate-600 opacity-55"
                       }`}
                     >
@@ -168,7 +168,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
 
         {/* Active Role Card */}
         <div className="border-t border-slate-800/80 p-3">
-          <div className="rounded-xl border border-slate-800 bg-[#0D1526] p-3">
+          <div className="rounded-xl border border-slate-800 bg-[#101A2E] p-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500/15 text-teal-400">
                 <ChefHat className="h-4 w-4" />
@@ -184,7 +184,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
             </div>
             <div className="mt-2 flex items-center justify-between text-[10px]">
               <span
-                className={`rounded-md border px-1.5 py-0.5 font-semibold ${roleConfig.badgeColor}`}
+                className={`rounded-md border px-1.5 py-0.5 font-semibold ${roleConfig.sidebarBadgeColor}`}
               >
                 {roleConfig.canViewRevenue ? "Full Revenue A-Z" : "Ops View • Rev Hidden"}
               </span>
@@ -192,7 +192,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
                 href="https://govira.tech/"
                 target="_blank"
                 rel="noreferrer"
-                className="text-slate-500 hover:text-teal-400"
+                className="text-slate-400 hover:text-teal-400"
               >
                 govira.tech
               </a>

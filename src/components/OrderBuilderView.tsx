@@ -11,21 +11,23 @@ import {
   ShoppingCart,
   Sparkles,
   Star,
+  Trash2,
   Truck,
   Users,
   UtensilsCrossed,
   Wand2,
 } from "lucide-react";
 import { useCatering } from "@/context/CateringContext";
-import { CUSTOM_DISH_CATALOG } from "@/data/cateringData";
 import { formatINR, ROLE_CONFIGS } from "@/lib/rbac";
-import { DietaryType, MenuPackage, MenuTier } from "@/types/catering";
+import { DietaryType, DishItem, MenuPackage, MenuTier } from "@/types/catering";
 
 export function OrderBuilderView() {
   const {
     activeRole,
     menus,
     addCustomMenuPackage,
+    customDishes,
+    addCustomDish,
     vessels,
     vehicles,
     cartPackages,
@@ -35,8 +37,11 @@ export function OrderBuilderView() {
     pricingBreakdown,
     addPackageToCart,
     updateCartItemPlates,
+    removeCartItem,
     autoScaleLogistics,
     updateCrewCount,
+    addCustomCrewRole,
+    removeCrewRole,
     toggleVehicle,
     setDistanceKm,
     updateVesselQty,
@@ -51,7 +56,7 @@ export function OrderBuilderView() {
   const [quickPlatesMap, setQuickPlatesMap] = useState<Record<string, number>>({});
   const [activeTab, setActiveTab] = useState<"menus" | "custom" | "logistics">("menus");
 
-  // Custom Menu Builder state
+  // Custom Menu Studio state
   const [customName, setCustomName] = useState("Govira Signature Custom Feast");
   const [selectedDishIds, setSelectedDishIds] = useState<string[]>([
     "d-st-2",
@@ -61,7 +66,18 @@ export function OrderBuilderView() {
     "d-ds-2",
     "d-bv-1",
   ]);
-  const [customPlates, setCustomPlates] = useState(250);
+  const [customPlates, setCustomPlates] = useState(100);
+
+  // Add new custom dish on-the-fly
+  const [newDishName, setNewDishName] = useState("");
+  const [newDishCategory, setNewDishCategory] = useState<DishItem["category"]>("Starter");
+  const [newDishPrice, setNewDishPrice] = useState(90);
+  const [newDishVeg, setNewDishVeg] = useState(true);
+
+  // Add custom crew role on-the-fly
+  const [newCrewName, setNewCrewName] = useState("");
+  const [newCrewCount, setNewCrewCount] = useState(1);
+  const [newCrewRate, setNewCrewRate] = useState(1200);
 
   const filteredMenus = useMemo(() => {
     return menus.filter((m) => {
@@ -79,12 +95,12 @@ export function OrderBuilderView() {
   }, [menus, selectedTier, selectedDietary, searchQuery]);
 
   const selectedDishes = useMemo(
-    () => CUSTOM_DISH_CATALOG.filter((d) => selectedDishIds.includes(d.id)),
-    [selectedDishIds]
+    () => customDishes.filter((d) => selectedDishIds.includes(d.id)),
+    [customDishes, selectedDishIds]
   );
 
   const customPerPlatePrice = useMemo(
-    () => Math.max(199, selectedDishes.reduce((s, d) => s + d.pricePerPlate, 0)),
+    () => Math.max(99, selectedDishes.reduce((s, d) => s + d.pricePerPlate, 0)),
     [selectedDishes]
   );
 
@@ -99,6 +115,22 @@ export function OrderBuilderView() {
     );
   };
 
+  const handleCreateCustomDish = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDishName.trim()) return;
+    const dish: DishItem = {
+      id: `d-custom-${Date.now()}`,
+      name: newDishName.trim(),
+      category: newDishCategory,
+      pricePerPlate: Math.max(10, newDishPrice),
+      isVeg: newDishVeg,
+      prepMinutes: 30,
+    };
+    addCustomDish(dish);
+    setSelectedDishIds((prev) => [...prev, dish.id]);
+    setNewDishName("");
+  };
+
   const handleAddCustomToCart = () => {
     if (selectedDishes.length === 0) return;
     const customPkg: MenuPackage = {
@@ -108,16 +140,16 @@ export function OrderBuilderView() {
       tagline: `Bespoke ${selectedDishes.length}-dish custom spread built in Order Studio`,
       dietary: customDietary,
       pricePerPlate: customPerPlatePrice,
-      minPlates: 50,
+      minPlates: 1,
       rating: 5.0,
       ordersCount: 1,
       items: selectedDishes.map((d) => d.name),
       prepLeadHours: 8,
       marginPercent: 42,
-      accentColor: "from-amber-500/20 to-slate-900/60",
+      accentColor: "",
     };
     addCustomMenuPackage(customPkg);
-    addPackageToCart(customPkg, customPlates, "Built via Custom Menu Studio");
+    addPackageToCart(customPkg, Math.max(1, customPlates), "Built via Custom Menu Studio");
   };
 
   const dishCategories = [
@@ -130,21 +162,25 @@ export function OrderBuilderView() {
     "Beverage",
   ] as const;
 
+  const setPkgPlates = (pkgId: string, val: number) => {
+    setQuickPlatesMap((prev) => ({ ...prev, [pkgId]: Math.max(1, Math.round(val)) }));
+  };
+
   return (
     <div className="space-y-6">
-      {/* Top Hero Strip */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-teal-500/25 bg-gradient-to-r from-[#0B172A] via-[#0D1B2E] to-[#0A1F24] p-5 lg:flex-row lg:items-center">
+      {/* Top Step Navigation Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               LIVE ORDERING
             </span>
-            <span className="text-xs font-semibold text-teal-400">
+            <span className="text-xs font-semibold text-teal-700">
               Amazon-Style Catering Configurator & Checkout
             </span>
           </div>
-          <h2 className="mt-1.5 text-lg font-bold text-white sm:text-xl">
-            1. Select Menu (Basic / Starter / Premium / Custom) → 2. Set Plates, Crew, Transport & Vessels → 3. Checkout & Pay
+          <h2 className="mt-1.5 text-base font-bold text-slate-900 sm:text-lg">
+            Configure Menu (Basic / Starter / Premium / Custom) • Exact Plates • People • Transport • Vessels
           </h2>
         </div>
 
@@ -154,34 +190,34 @@ export function OrderBuilderView() {
             onClick={() => setActiveTab("menus")}
             className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
               activeTab === "menus"
-                ? "bg-teal-500 text-slate-950"
-                : "border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                ? "bg-teal-600 text-white shadow-sm"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
             <UtensilsCrossed className="h-3.5 w-3.5" />
-            Menu Packages
+            1. Menu Packages
           </button>
           <button
             onClick={() => setActiveTab("custom")}
             className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
               activeTab === "custom"
-                ? "bg-amber-500 text-slate-950"
-                : "border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                ? "bg-amber-500 text-white shadow-sm"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
             <Wand2 className="h-3.5 w-3.5" />
-            Build Custom Menu
+            2. Custom Menu Studio
           </button>
           <button
             onClick={() => setActiveTab("logistics")}
             className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
               activeTab === "logistics"
-                ? "bg-sky-500 text-slate-950"
-                : "border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                ? "bg-sky-600 text-white shadow-sm"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
             <Truck className="h-3.5 w-3.5" />
-            Plates, Crew, Transport & Vessels
+            3. Plates, Crew, Transport & Vessels
           </button>
         </div>
       </div>
@@ -192,34 +228,34 @@ export function OrderBuilderView() {
           {activeTab === "menus" && (
             <>
               {/* Filter Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#0D1526] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(["All", "Basic", "Starter", "Premium", "Custom"] as const).map((tier) => (
                     <button
                       key={tier}
-                      onClick={() => {
-                        if (tier === "Custom") {
-                          setActiveTab("custom");
-                        } else {
-                          setSelectedTier(tier);
-                        }
-                      }}
+                      onClick={() => setSelectedTier(tier)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                         selectedTier === tier
-                          ? "bg-teal-500 text-slate-950"
-                          : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+                          ? "bg-teal-600 text-white"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                       }`}
                     >
-                      {tier === "Custom" ? "Custom (+ Build)" : tier}
+                      {tier}
                     </button>
                   ))}
+                  <button
+                    onClick={() => setActiveTab("custom")}
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                  >
+                    + Build Custom Menu
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={selectedDietary}
                     onChange={(e) => setSelectedDietary(e.target.value as "All" | DietaryType)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-500 focus:outline-none"
                   >
                     <option value="All">All Dietary</option>
                     <option value="Veg">Pure Veg</option>
@@ -228,27 +264,28 @@ export function OrderBuilderView() {
                   </select>
 
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
+                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search biryani, chaat..."
-                      className="w-44 rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none"
+                      className="w-44 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Product Grid (Amazon style cards) */}
+              {/* Product Grid (Crisp White Amazon-Style Cards) */}
               <div className="grid gap-4 md:grid-cols-2">
                 {filteredMenus.map((pkg) => {
                   const chosenPlates = quickPlatesMap[pkg.id] ?? pkg.minPlates;
                   const inCart = cartPackages.some((c) => c.packageId === pkg.id);
+                  const isPureVeg = pkg.dietary === "Veg" || pkg.dietary === "Jain Friendly";
                   return (
                     <div
                       key={pkg.id}
-                      className={`flex flex-col justify-between rounded-2xl border border-slate-800 bg-gradient-to-br ${pkg.accentColor} p-5 transition hover:border-teal-500/40`}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-400 hover:shadow-md"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -256,98 +293,119 @@ export function OrderBuilderView() {
                             <span
                               className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
                                 pkg.tier === "Premium"
-                                  ? "bg-teal-500/20 text-teal-300"
+                                  ? "bg-teal-50 text-teal-700 border border-teal-200"
                                   : pkg.tier === "Starter"
-                                    ? "bg-sky-500/20 text-sky-300"
+                                    ? "bg-sky-50 text-sky-700 border border-sky-200"
                                     : pkg.tier === "Custom"
-                                      ? "bg-amber-500/20 text-amber-300"
-                                      : "bg-slate-700 text-slate-200"
+                                      ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                      : "bg-slate-100 text-slate-700 border border-slate-200"
                               }`}
                             >
                               {pkg.tier}
                             </span>
                             <span
-                              className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
-                                pkg.dietary === "Veg" || pkg.dietary === "Jain Friendly"
-                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                                  : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                                isPureVeg
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  : "border-rose-200 bg-rose-50 text-rose-700"
                               }`}
                             >
+                              <span
+                                className={`h-2 w-2 rounded-full ${
+                                  isPureVeg ? "bg-emerald-600" : "bg-rose-600"
+                                }`}
+                              />
                               {pkg.dietary}
                             </span>
                             {pkg.popular && (
-                              <span className="rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                              <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-950">
                                 Bestseller
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-1 text-xs font-semibold text-amber-400">
-                            <Star className="h-3.5 w-3.5 fill-amber-400" />
+                          <div className="flex items-center gap-1 text-xs font-bold text-amber-600">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                             {pkg.rating}
                           </div>
                         </div>
 
-                        <h3 className="mt-3 text-base font-bold text-white">{pkg.name}</h3>
-                        <p className="mt-1 text-xs text-slate-400">{pkg.tagline}</p>
+                        <h3 className="mt-3 text-base font-bold text-slate-900">{pkg.name}</h3>
+                        <p className="mt-1 text-xs text-slate-500">{pkg.tagline}</p>
 
                         <div className="mt-3 flex items-baseline gap-2">
-                          <span className="text-2xl font-extrabold text-teal-300">
+                          <span className="text-2xl font-extrabold text-teal-700">
                             {formatINR(pkg.pricePerPlate)}
                           </span>
-                          <span className="text-xs text-slate-400">/ plate</span>
-                          <span className="ml-auto text-[11px] text-slate-400">
-                            Min {pkg.minPlates} plates
+                          <span className="text-xs text-slate-500">/ plate</span>
+                          <span className="ml-auto text-[11px] font-medium text-slate-500">
+                            Suggested min: {pkg.minPlates}
                           </span>
                         </div>
 
-                        <ul className="mt-3 space-y-1.5 border-t border-slate-800/80 pt-3 text-xs text-slate-300">
+                        <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
                           {pkg.items.slice(0, 5).map((item) => (
                             <li key={item} className="flex items-start gap-2">
-                              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-400" />
+                              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
                               <span>{item}</span>
                             </li>
                           ))}
                           {pkg.items.length > 5 && (
-                            <li className="pl-5 text-[11px] font-medium text-teal-400">
+                            <li className="pl-5 text-[11px] font-semibold text-teal-700">
                               + {pkg.items.length - 5} more signature items included
                             </li>
                           )}
                         </ul>
                       </div>
 
-                      {/* Plates Selector + Add to Cart */}
-                      <div className="mt-4 space-y-3 border-t border-slate-800/80 pt-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-300">No. of Plates:</span>
+                      {/* Exact +1 / -1 / Direct Input Plate Selector + Add to Cart */}
+                      <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-700">No. of Plates:</span>
                           <div className="flex items-center gap-1.5">
-                            {[100, 250, 500].map((preset) => (
-                              <button
-                                key={preset}
-                                onClick={() =>
-                                  setQuickPlatesMap((prev) => ({ ...prev, [pkg.id]: preset }))
-                                }
-                                className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
-                                  chosenPlates === preset
-                                    ? "bg-teal-500/25 text-teal-300 ring-1 ring-teal-500/50"
-                                    : "bg-slate-800 text-slate-400 hover:text-white"
-                                }`}
-                              >
-                                {preset}
-                              </button>
-                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setPkgPlates(pkg.id, chosenPlates - 1)}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                              title="Decrease by 1 plate"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
                             <input
                               type="number"
-                              min={25}
-                              step={25}
+                              min={1}
+                              step={1}
                               value={chosenPlates}
-                              onChange={(e) =>
-                                setQuickPlatesMap((prev) => ({
-                                  ...prev,
-                                  [pkg.id]: Math.max(25, Number(e.target.value) || 25),
-                                }))
-                              }
-                              className="w-16 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs font-bold text-white"
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value, 10);
+                                setPkgPlates(pkg.id, isNaN(val) ? 1 : val);
+                              }}
+                              className="h-8 w-16 rounded-lg border border-slate-300 bg-white px-2 text-center text-xs font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
                             />
+                            <button
+                              type="button"
+                              onClick={() => setPkgPlates(pkg.id, chosenPlates + 1)}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                              title="Increase by 1 plate"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Optional fast jump helpers */}
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-400">Quick add:</span>
+                          <div className="flex items-center gap-1">
+                            {[10, 50, 100].map((jump) => (
+                              <button
+                                type="button"
+                                key={jump}
+                                onClick={() => setPkgPlates(pkg.id, chosenPlates + jump)}
+                                className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-semibold text-slate-600 hover:bg-teal-50 hover:text-teal-700"
+                              >
+                                +{jump}
+                              </button>
+                            ))}
                           </div>
                         </div>
 
@@ -355,8 +413,8 @@ export function OrderBuilderView() {
                           onClick={() => addPackageToCart(pkg, chosenPlates)}
                           className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
                             inCart
-                              ? "border border-teal-500/50 bg-teal-500/15 text-teal-300 hover:bg-teal-500/25"
-                              : "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-amber-500/10 hover:brightness-110"
+                              ? "border border-teal-600 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                              : "bg-amber-400 text-slate-950 shadow-sm hover:bg-amber-500"
                           }`}
                         >
                           <ShoppingCart className="h-4 w-4" />
@@ -373,22 +431,22 @@ export function OrderBuilderView() {
           )}
 
           {activeTab === "custom" && (
-            <div className="space-y-5 rounded-2xl border border-amber-500/30 bg-[#0D1526] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-amber-400" />
-                    <h3 className="text-base font-bold text-white">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    <h3 className="text-base font-bold text-slate-900">
                       Govira Custom Menu Studio
                     </h3>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Handpick starters, biryanis, curries, live counters & desserts — rate calculates per plate live
+                  <p className="mt-1 text-xs text-slate-500">
+                    Pick dishes from the catalog or add your own custom dish below — per-plate rate updates live
                   </p>
                 </div>
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-right">
-                  <div className="text-[11px] text-amber-200">Custom Per-Plate Rate</div>
-                  <div className="text-xl font-extrabold text-amber-400">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-right">
+                  <div className="text-[11px] font-semibold text-amber-800">Custom Per-Plate Rate</div>
+                  <div className="text-xl font-extrabold text-amber-700">
                     {formatINR(customPerPlatePrice)}
                   </div>
                 </div>
@@ -396,37 +454,121 @@ export function OrderBuilderView() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Custom Package Name
                   </label>
                   <input
                     type="text"
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                    No. of Plates ({customDietary})
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    No. of Plates ({customDietary}) — Exact Count
                   </label>
-                  <input
-                    type="number"
-                    min={50}
-                    step={25}
-                    value={customPlates}
-                    onChange={(e) => setCustomPlates(Math.max(50, Number(e.target.value) || 50))}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCustomPlates((p) => Math.max(1, p - 1))}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={customPlates}
+                      onChange={(e) =>
+                        setCustomPlates(Math.max(1, parseInt(e.target.value, 10) || 1))
+                      }
+                      className="h-9 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-center text-xs font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCustomPlates((p) => p + 1)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
+              {/* Add Your Own Dish Form */}
+              <form
+                onSubmit={handleCreateCustomDish}
+                className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="min-w-[160px] flex-1">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Add New Dish to Studio
+                  </label>
+                  <input
+                    value={newDishName}
+                    onChange={(e) => setNewDishName(e.target.value)}
+                    placeholder="e.g., Bamboo Chicken / Live Jalebi"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Category
+                  </label>
+                  <select
+                    value={newDishCategory}
+                    onChange={(e) => setNewDishCategory(e.target.value as DishItem["category"])}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  >
+                    {dishCategories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="w-24">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    ₹ / Plate
+                  </label>
+                  <input
+                    type="number"
+                    min={10}
+                    value={newDishPrice}
+                    onChange={(e) => setNewDishPrice(Number(e.target.value) || 10)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Type
+                  </label>
+                  <select
+                    value={newDishVeg ? "veg" : "nonveg"}
+                    onChange={(e) => setNewDishVeg(e.target.value === "veg")}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  >
+                    <option value="veg">Veg</option>
+                    <option value="nonveg">Non-Veg</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700"
+                >
+                  + Add Dish
+                </button>
+              </form>
+
               <div className="space-y-4">
                 {dishCategories.map((cat) => {
-                  const items = CUSTOM_DISH_CATALOG.filter((d) => d.category === cat);
+                  const items = customDishes.filter((d) => d.category === cat);
+                  if (items.length === 0) return null;
                   return (
                     <div key={cat}>
-                      <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                         {cat}
                       </div>
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -434,23 +576,24 @@ export function OrderBuilderView() {
                           const checked = selectedDishIds.includes(dish.id);
                           return (
                             <button
+                              type="button"
                               key={dish.id}
                               onClick={() => toggleDish(dish.id)}
                               className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition ${
                                 checked
-                                  ? "border-teal-500/60 bg-teal-500/10 text-white"
-                                  : "border-slate-800 bg-[#080D18] text-slate-300 hover:border-slate-700"
+                                  ? "border-teal-500 bg-teal-50 text-slate-900 ring-1 ring-teal-500/30"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                               }`}
                             >
                               <div className="flex items-center gap-2">
                                 <span
                                   className={`h-2.5 w-2.5 rounded-full ${
-                                    dish.isVeg ? "bg-emerald-400" : "bg-rose-400"
+                                    dish.isVeg ? "bg-emerald-600" : "bg-rose-600"
                                   }`}
                                 />
-                                <span className="font-medium">{dish.name}</span>
+                                <span className="font-semibold">{dish.name}</span>
                               </div>
-                              <span className="font-bold text-teal-300">
+                              <span className="font-bold text-teal-700">
                                 +{formatINR(dish.pricePerPlate)}
                               </span>
                             </button>
@@ -464,7 +607,8 @@ export function OrderBuilderView() {
 
               <button
                 onClick={handleAddCustomToCart}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 text-sm font-bold text-slate-950 hover:brightness-110"
+                disabled={selectedDishes.length === 0}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-slate-950 shadow-sm hover:bg-amber-500 disabled:opacity-40"
               >
                 <ShoppingCart className="h-4 w-4" />
                 Add Custom Menu ({selectedDishes.length} Dishes × {customPlates} Plates) to Cart
@@ -474,20 +618,20 @@ export function OrderBuilderView() {
 
           {activeTab === "logistics" && (
             <div className="space-y-6">
-              {/* 2. No of Plates Master Scaler */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0D1526] p-5">
+              {/* No. of Plates */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white">
-                      No. of Plates & Auto-Scale Engine
+                    <h3 className="text-sm font-bold text-slate-900">
+                      No. of Plates (Exact +1 / -1 or Direct Edit)
                     </h3>
-                    <p className="text-xs text-slate-400">
-                      Current Cart Total: <strong className="text-teal-300">{totalCartPlates} Plates</strong>. Adjust cart plates or auto-compute recommended staff, vehicles & vessels.
+                    <p className="text-xs text-slate-500">
+                      Current Cart Total: <strong className="text-teal-700">{totalCartPlates} Plates</strong>. Adjust individual packages below or sync recommended logistics.
                     </p>
                   </div>
                   <button
-                    onClick={() => autoScaleLogistics(totalCartPlates || 250)}
-                    className="rounded-xl border border-teal-500/40 bg-teal-500/15 px-3.5 py-2 text-xs font-bold text-teal-300 hover:bg-teal-500/25"
+                    onClick={() => autoScaleLogistics(totalCartPlates || 150)}
+                    className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-700 hover:bg-teal-100"
                   >
                     Auto-Sync Crew, Vans & Vessels
                   </button>
@@ -498,29 +642,42 @@ export function OrderBuilderView() {
                     {cartPackages.map((cp) => (
                       <div
                         key={cp.cartItemId}
-                        className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080D18] p-3"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
                       >
-                        <div className="min-w-0 pr-2">
-                          <div className="truncate text-xs font-bold text-white">{cp.name}</div>
-                          <div className="text-[11px] text-slate-400">
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold text-slate-900">{cp.name}</div>
+                          <div className="text-[11px] text-slate-500">
                             {cp.tier} • {formatINR(cp.pricePerPlate)}/plate
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <button
-                            onClick={() => updateCartItemPlates(cp.cartItemId, cp.plates - 25)}
-                            className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                            onClick={() => updateCartItemPlates(cp.cartItemId, cp.plates - 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
-                          <span className="w-12 text-center text-xs font-bold text-teal-300">
-                            {cp.plates}
-                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={cp.plates}
+                            onChange={(e) =>
+                              updateCartItemPlates(cp.cartItemId, parseInt(e.target.value, 10) || 1)
+                            }
+                            className="h-7 w-14 rounded-lg border border-slate-300 bg-white text-center text-xs font-bold text-slate-900"
+                          />
                           <button
-                            onClick={() => updateCartItemPlates(cp.cartItemId, cp.plates + 25)}
-                            className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                            onClick={() => updateCartItemPlates(cp.cartItemId, cp.plates + 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                           >
                             <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => removeCartItem(cp.cartItemId)}
+                            className="ml-1 rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
@@ -529,17 +686,17 @@ export function OrderBuilderView() {
                 )}
               </div>
 
-              {/* 3. People Involved */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0D1526] p-5">
+              {/* People Involved */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-teal-400" />
-                    <h3 className="text-sm font-bold text-white">
+                    <Users className="h-4 w-4 text-teal-600" />
+                    <h3 className="text-sm font-bold text-slate-900">
                       People Involved ({totalPeopleInvolved} Staff Assigned)
                     </h3>
                   </div>
                   {roleConfig.canViewRevenue && (
-                    <span className="text-xs font-bold text-teal-300">
+                    <span className="text-xs font-bold text-teal-700">
                       Crew Cost: {formatINR(pricingBreakdown.crewCost)}
                     </span>
                   )}
@@ -549,55 +706,113 @@ export function OrderBuilderView() {
                   {logistics.crew.map((member) => (
                     <div
                       key={member.roleId}
-                      className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080D18] p-3"
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3"
                     >
                       <div>
-                        <div className="text-xs font-bold text-white">{member.roleName}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs font-bold text-slate-900">{member.roleName}</div>
+                        <div className="text-[11px] text-slate-500">
                           {roleConfig.canViewRevenue
                             ? `${formatINR(member.ratePerEvent)} / person`
                             : "Standard event shift"}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => updateCrewCount(member.roleId, member.count - 1)}
-                          className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="w-7 text-center text-sm font-bold text-white">
-                          {member.count}
-                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={member.count}
+                          onChange={(e) =>
+                            updateCrewCount(member.roleId, parseInt(e.target.value, 10) || 0)
+                          }
+                          className="h-7 w-11 rounded-lg border border-slate-300 bg-white text-center text-xs font-bold text-slate-900"
+                        />
                         <button
                           onClick={() => updateCrewCount(member.roleId, member.count + 1)}
-                          className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                         >
                           <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => removeCrewRole(member.roleId)}
+                          className="ml-1 rounded p-1 text-slate-400 hover:text-rose-600"
+                          title="Remove role"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
                   ))}
                 </div>
+
+                {/* Add custom crew role */}
+                <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3">
+                  <div className="min-w-[140px] flex-1">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      Add Crew Role (e.g., Event Security / Valet)
+                    </label>
+                    <input
+                      value={newCrewName}
+                      onChange={(e) => setNewCrewName(e.target.value)}
+                      placeholder="Role title"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                  </div>
+                  <div className="w-16">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">Count</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={newCrewCount}
+                      onChange={(e) => setNewCrewCount(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
+                    />
+                  </div>
+                  <div className="w-24">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">₹ / Head</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={newCrewRate}
+                      onChange={(e) => setNewCrewRate(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addCustomCrewRole(newCrewName, newCrewCount, newCrewRate);
+                      setNewCrewName("");
+                    }}
+                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700"
+                  >
+                    + Add Role
+                  </button>
+                </div>
               </div>
 
-              {/* 4. Transport */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0D1526] p-5">
+              {/* Transport */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <Truck className="h-4 w-4 text-sky-400" />
-                    <h3 className="text-sm font-bold text-white">
+                    <Truck className="h-4 w-4 text-sky-600" />
+                    <h3 className="text-sm font-bold text-slate-900">
                       Transport Fleet ({logistics.selectedVehicleIds.length} Vehicles Selected)
                     </h3>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="text-slate-400">Round-Trip Distance (km):</span>
+                    <span className="font-medium text-slate-600">Round-Trip Distance (km):</span>
                     <input
                       type="number"
                       min={1}
                       value={logistics.estimatedDistanceKm}
                       onChange={(e) => setDistanceKm(Number(e.target.value) || 1)}
-                      className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-center font-bold text-white"
+                      className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-bold text-slate-900"
                     />
                   </div>
                 </div>
@@ -612,24 +827,24 @@ export function OrderBuilderView() {
                         onClick={() => toggleVehicle(v.id)}
                         className={`flex items-start justify-between rounded-xl border p-3.5 text-left transition ${
                           selected
-                            ? "border-sky-500/60 bg-sky-500/10"
-                            : "border-slate-800 bg-[#080D18] hover:border-slate-700"
+                            ? "border-sky-500 bg-sky-50 ring-1 ring-sky-500/30"
+                            : "border-slate-200 bg-slate-50 hover:bg-slate-100"
                         }`}
                       >
                         <div>
-                          <div className="text-xs font-bold text-white">{v.name}</div>
-                          <div className="mt-0.5 text-[11px] text-slate-400">
-                            {v.vehicleNumber} • Up to {v.plateCapacity} plates • Driver: {v.driverName}
+                          <div className="text-xs font-bold text-slate-900">{v.name}</div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {v.vehicleNumber} • Up to {v.plateCapacity} plates • {v.driverName}
                           </div>
                           {roleConfig.canViewRevenue && (
-                            <div className="mt-1.5 text-xs font-semibold text-sky-300">
+                            <div className="mt-1.5 text-xs font-bold text-sky-700">
                               Est. {formatINR(tripCost)}
                             </div>
                           )}
                         </div>
                         <span
                           className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                            selected ? "bg-sky-500 text-slate-950" : "bg-slate-800 text-slate-400"
+                            selected ? "bg-sky-600 text-white" : "bg-white border border-slate-200 text-slate-600"
                           }`}
                         >
                           {selected ? "Selected" : "Select"}
@@ -640,17 +855,17 @@ export function OrderBuilderView() {
                 </div>
               </div>
 
-              {/* 5. Vessels */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0D1526] p-5">
+              {/* Vessels */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Package className="h-4 w-4 text-amber-400" />
-                    <h3 className="text-sm font-bold text-white">
-                      Vessels, Chafing Dishes & Tableware Kit
+                    <Package className="h-4 w-4 text-amber-600" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Vessels, Chafing Dishes & Tableware Kit (+1 / -1 or Direct Qty)
                     </h3>
                   </div>
                   {roleConfig.canViewRevenue && (
-                    <span className="text-xs font-bold text-amber-300">
+                    <span className="text-xs font-bold text-amber-700">
                       Vessel Rental: {formatINR(pricingBreakdown.vesselRentalCost)}
                     </span>
                   )}
@@ -660,29 +875,30 @@ export function OrderBuilderView() {
                   {vessels
                     .filter((v) => v.category !== "Raw Ingredient")
                     .map((inv) => {
-                      const avail = inv.totalStock - inv.inUseAtEvents - inv.damagedOrRepair;
+                      const avail = Math.max(
+                        0,
+                        inv.totalStock - inv.inUseAtEvents - inv.damagedOrRepair
+                      );
                       const currentQty =
                         logistics.selectedVessels.find((sv) => sv.vesselId === inv.id)?.quantity ?? 0;
                       return (
                         <div
                           key={inv.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#080D18] p-3"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
                         >
                           <div>
-                            <div className="text-xs font-bold text-white">{inv.name}</div>
-                            <div className="text-[11px] text-slate-400">
-                              Available: <strong className="text-emerald-300">{avail}</strong> /{" "}
+                            <div className="text-xs font-bold text-slate-900">{inv.name}</div>
+                            <div className="text-[11px] text-slate-500">
+                              Available: <strong className="text-emerald-700">{avail}</strong> /{" "}
                               {inv.totalStock} {inv.unit}
                               {roleConfig.canViewRevenue &&
                                 ` • ${formatINR(inv.rentalRatePerEvent)}/unit`}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() =>
-                                updateVesselQty(inv.id, currentQty - (inv.unit === "Plates" || inv.unit === "Sets" ? 50 : 1))
-                              }
-                              className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                              onClick={() => updateVesselQty(inv.id, currentQty - 1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -691,17 +907,25 @@ export function OrderBuilderView() {
                               min={0}
                               max={avail}
                               value={currentQty}
-                              onChange={(e) => updateVesselQty(inv.id, Number(e.target.value) || 0)}
-                              className="w-16 rounded-lg border border-slate-700 bg-slate-900 py-1 text-center text-xs font-bold text-white"
+                              onChange={(e) =>
+                                updateVesselQty(inv.id, parseInt(e.target.value, 10) || 0)
+                              }
+                              className="h-7 w-16 rounded-lg border border-slate-300 bg-white text-center text-xs font-bold text-slate-900"
                             />
                             <button
-                              onClick={() =>
-                                updateVesselQty(inv.id, currentQty + (inv.unit === "Plates" || inv.unit === "Sets" ? 50 : 1))
-                              }
-                              className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                              onClick={() => updateVesselQty(inv.id, currentQty + 1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
+                            {(inv.unit === "Plates" || inv.unit === "Sets") && (
+                              <button
+                                onClick={() => updateVesselQty(inv.id, currentQty + 50)}
+                                className="rounded border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-teal-50 hover:text-teal-700"
+                              >
+                                +50
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -714,22 +938,22 @@ export function OrderBuilderView() {
 
         {/* Right Sticky Amazon-Style Order Summary Buy Box (4 cols) */}
         <div className="xl:col-span-4">
-          <div className="sticky top-24 space-y-4 rounded-2xl border border-teal-500/30 bg-[#0D1526] p-5 shadow-xl shadow-black/40">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="sticky top-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-md">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4 text-teal-400" />
-                <h3 className="text-sm font-bold text-white">Catering Order Summary</h3>
+                <ShoppingCart className="h-4 w-4 text-teal-600" />
+                <h3 className="text-sm font-bold text-slate-900">Catering Order Summary</h3>
               </div>
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="text-xs font-semibold text-teal-400 hover:underline"
+                className="text-xs font-semibold text-teal-700 hover:underline"
               >
                 Open Full Cart
               </button>
             </div>
 
             {cartPackages.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
                 Your catering cart is empty. Pick a Basic, Starter, Premium, or Custom menu package to begin.
               </div>
             ) : (
@@ -737,16 +961,28 @@ export function OrderBuilderView() {
                 {cartPackages.map((item) => (
                   <div
                     key={item.cartItemId}
-                    className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080D18] px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs"
                   >
-                    <div className="min-w-0 pr-2">
-                      <div className="truncate font-semibold text-white">{item.name}</div>
-                      <div className="text-[11px] text-slate-400">
-                        {item.tier} • {item.plates} plates
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-bold text-slate-900">{item.name}</div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <button
+                          onClick={() => updateCartItemPlates(item.cartItemId, item.plates - 1)}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          -
+                        </button>
+                        <span className="font-semibold text-slate-700">{item.plates} plates</span>
+                        <button
+                          onClick={() => updateCartItemPlates(item.cartItemId, item.plates + 1)}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          +
+                        </button>
                       </div>
                     </div>
                     {roleConfig.canViewRevenue && (
-                      <div className="shrink-0 font-bold text-teal-300">
+                      <div className="shrink-0 font-bold text-teal-700">
                         {formatINR(item.pricePerPlate * item.plates)}
                       </div>
                     )}
@@ -756,72 +992,72 @@ export function OrderBuilderView() {
             )}
 
             {/* 6-Point Catering Logistics Checklist */}
-            <div className="space-y-2 rounded-xl border border-slate-800/80 bg-[#080D18] p-3.5 text-xs">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-400">
-                  <UtensilsCrossed className="h-3.5 w-3.5 text-teal-400" /> Total Plates
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <UtensilsCrossed className="h-3.5 w-3.5 text-teal-600" /> Total Plates
                 </span>
-                <span className="font-bold text-white">{totalCartPlates} Plates</span>
+                <span className="font-bold text-slate-900">{totalCartPlates} Plates</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-400">
-                  <ChefHat className="h-3.5 w-3.5 text-amber-400" /> People Involved
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <ChefHat className="h-3.5 w-3.5 text-amber-600" /> People Involved
                 </span>
-                <span className="font-bold text-white">{totalPeopleInvolved} Crew</span>
+                <span className="font-bold text-slate-900">{totalPeopleInvolved} Crew</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-400">
-                  <Truck className="h-3.5 w-3.5 text-sky-400" /> Transport Fleet
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <Truck className="h-3.5 w-3.5 text-sky-600" /> Transport Fleet
                 </span>
-                <span className="font-bold text-white">
+                <span className="font-bold text-slate-900">
                   {logistics.selectedVehicleIds.length} Vans ({logistics.estimatedDistanceKm} km)
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-400">
-                  <Package className="h-3.5 w-3.5 text-emerald-400" /> Vessels & Plates Kit
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <Package className="h-3.5 w-3.5 text-emerald-600" /> Vessels & Plates Kit
                 </span>
-                <span className="font-bold text-white">
+                <span className="font-bold text-slate-900">
                   {logistics.selectedVessels.reduce((s, v) => s + v.quantity, 0).toLocaleString("en-IN")} Units
                 </span>
               </div>
               <button
                 onClick={() => setActiveTab("logistics")}
-                className="mt-1 w-full rounded-lg border border-slate-700 py-1.5 text-[11px] font-semibold text-teal-300 hover:bg-slate-800"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white py-1.5 text-[11px] font-bold text-teal-700 hover:bg-teal-50"
               >
                 Customize Crew, Transport & Vessels
               </button>
             </div>
 
             {roleConfig.canViewRevenue ? (
-              <div className="space-y-1.5 border-t border-slate-800 pt-3 text-xs">
-                <div className="flex justify-between text-slate-400">
+              <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs">
+                <div className="flex justify-between text-slate-600">
                   <span>Menu Subtotal</span>
                   <span>{formatINR(pricingBreakdown.menuSubtotal)}</span>
                 </div>
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-slate-600">
                   <span>Crew ({totalPeopleInvolved} staff)</span>
                   <span>{formatINR(pricingBreakdown.crewCost)}</span>
                 </div>
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-slate-600">
                   <span>Transport ({logistics.selectedVehicleIds.length} vans)</span>
                   <span>{formatINR(pricingBreakdown.transportCost)}</span>
                 </div>
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-slate-600">
                   <span>Vessels & Tableware</span>
                   <span>{formatINR(pricingBreakdown.vesselRentalCost)}</span>
                 </div>
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-slate-600">
                   <span>Catering GST (5%)</span>
                   <span>{formatINR(pricingBreakdown.gstAmount)}</span>
                 </div>
-                <div className="flex justify-between border-t border-slate-800 pt-2 text-sm font-extrabold text-white">
+                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-slate-900">
                   <span>Order Total</span>
-                  <span className="text-teal-300">{formatINR(pricingBreakdown.grandTotal)}</span>
+                  <span className="text-teal-700">{formatINR(pricingBreakdown.grandTotal)}</span>
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-[11px] text-slate-400">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-500">
                 Pricing breakdown hidden under Sub-Admin RBAC. You can still prepare & dispatch the operational manifest.
               </div>
             )}
@@ -829,7 +1065,7 @@ export function OrderBuilderView() {
             <button
               disabled={cartPackages.length === 0}
               onClick={() => setIsCheckoutOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Proceed to Checkout & Payment →
             </button>

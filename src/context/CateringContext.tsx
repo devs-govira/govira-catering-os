@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   computeRecommendedLogistics,
+  CUSTOM_DISH_CATALOG,
   INITIAL_COUNTERS,
   INITIAL_KITCHENS,
   INITIAL_MENU_PACKAGES,
@@ -21,6 +22,7 @@ import {
   CartPackageItem,
   CashSettlement,
   CateringOrder,
+  DishItem,
   KitchenBranch,
   MenuPackage,
   NavSectionId,
@@ -54,22 +56,77 @@ interface CateringContextValue {
   activeSection: NavSectionId;
   setActiveSection: (section: NavSectionId) => void;
 
+  // Menus & Custom Dishes CRUD
   menus: MenuPackage[];
   addCustomMenuPackage: (pkg: MenuPackage) => void;
+  updateMenuPackage: (pkg: MenuPackage) => void;
+  deleteMenuPackage: (id: string) => void;
+  customDishes: DishItem[];
+  addCustomDish: (dish: DishItem) => void;
+  deleteCustomDish: (id: string) => void;
+
+  // Vessels & Inventory CRUD
   vessels: VesselInventoryItem[];
+  addVesselItem: (item: VesselInventoryItem) => void;
+  updateVesselItem: (item: VesselInventoryItem) => void;
+  deleteVesselItem: (id: string) => void;
   adjustVesselStock: (vesselId: string, delta: number) => void;
+
+  // Transport Vehicles CRUD
   vehicles: TransportVehicle[];
+  addVehicle: (vehicle: TransportVehicle) => void;
+  updateVehicle: (vehicle: TransportVehicle) => void;
+  deleteVehicle: (id: string) => void;
+
+  // Staff & Crew CRUD
   staff: StaffMember[];
+  addStaffMember: (member: StaffMember) => void;
+  updateStaffMember: (member: StaffMember) => void;
+  deleteStaffMember: (id: string) => void;
+
+  // Kitchens CRUD
   kitchens: KitchenBranch[];
+  addKitchenBranch: (branch: KitchenBranch) => void;
+  updateKitchenBranch: (branch: KitchenBranch) => void;
+  deleteKitchenBranch: (id: string) => void;
+
+  // Service Counters CRUD
   counters: ServiceCounter[];
+  addServiceCounter: (counter: ServiceCounter) => void;
+  updateServiceCounter: (counter: ServiceCounter) => void;
+  deleteServiceCounter: (id: string) => void;
+
+  // Orders CRUD
   orders: CateringOrder[];
-  purchases: PurchaseOrder[];
-  approvePurchaseOrder: (poId: string) => void;
-  suppliers: Supplier[];
-  transfers: StockTransfer[];
-  updateTransferStatus: (transferId: string, status: StockTransfer["status"]) => void;
-  settlements: CashSettlement[];
+  updateOrder: (order: CateringOrder) => void;
   updateOrderStatus: (orderId: string, status: CateringOrder["status"]) => void;
+  deleteOrder: (id: string) => void;
+
+  // Purchases CRUD
+  purchases: PurchaseOrder[];
+  addPurchaseOrder: (po: PurchaseOrder) => void;
+  updatePurchaseOrder: (po: PurchaseOrder) => void;
+  approvePurchaseOrder: (poId: string) => void;
+  deletePurchaseOrder: (id: string) => void;
+
+  // Suppliers CRUD
+  suppliers: Supplier[];
+  addSupplier: (supplier: Supplier) => void;
+  updateSupplier: (supplier: Supplier) => void;
+  deleteSupplier: (id: string) => void;
+
+  // Stock Transfers CRUD
+  transfers: StockTransfer[];
+  addStockTransfer: (transfer: StockTransfer) => void;
+  updateStockTransfer: (transfer: StockTransfer) => void;
+  updateTransferStatus: (transferId: string, status: StockTransfer["status"]) => void;
+  deleteStockTransfer: (id: string) => void;
+
+  // Cash Settlements CRUD
+  settlements: CashSettlement[];
+  addCashSettlement: (settlement: CashSettlement) => void;
+  toggleSettlementStatus: (id: string) => void;
+  deleteCashSettlement: (id: string) => void;
 
   // Amazon-style Cart & Logistics
   cartPackages: CartPackageItem[];
@@ -87,8 +144,11 @@ interface CateringContextValue {
   addPackageToCart: (pkg: MenuPackage, plates?: number, customNotes?: string) => void;
   updateCartItemPlates: (cartItemId: string, plates: number) => void;
   removeCartItem: (cartItemId: string) => void;
+  clearCart: () => void;
   autoScaleLogistics: (plates?: number) => void;
   updateCrewCount: (roleId: string, count: number) => void;
+  addCustomCrewRole: (roleName: string, count: number, ratePerEvent: number) => void;
+  removeCrewRole: (roleId: string) => void;
   toggleVehicle: (vehicleId: string) => void;
   setDistanceKm: (km: number) => void;
   updateVesselQty: (vesselId: string, qty: number) => void;
@@ -106,21 +166,22 @@ interface CateringContextValue {
 
 const CateringContext = createContext<CateringContextValue | null>(null);
 
-const STORAGE_KEY = "govira-catering-os-state-v1";
+const STORAGE_KEY = "govira-catering-os-state-v2";
 
 export function CateringProvider({ children }: { children: React.ReactNode }) {
   const [activeRole, setActiveRoleState] = useState<UserRole>("super_admin");
   const [activeSection, setActiveSectionState] = useState<NavSectionId>("overview");
 
   const [menus, setMenus] = useState<MenuPackage[]>(INITIAL_MENU_PACKAGES);
+  const [customDishes, setCustomDishes] = useState<DishItem[]>(CUSTOM_DISH_CATALOG);
   const [vessels, setVessels] = useState<VesselInventoryItem[]>(INITIAL_VESSELS_INVENTORY);
   const [vehicles, setVehicles] = useState<TransportVehicle[]>(INITIAL_VEHICLES);
-  const [staff] = useState<StaffMember[]>(INITIAL_STAFF);
-  const [kitchens] = useState<KitchenBranch[]>(INITIAL_KITCHENS);
-  const [counters] = useState<ServiceCounter[]>(INITIAL_COUNTERS);
+  const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF);
+  const [kitchens, setKitchens] = useState<KitchenBranch[]>(INITIAL_KITCHENS);
+  const [counters, setCounters] = useState<ServiceCounter[]>(INITIAL_COUNTERS);
   const [orders, setOrders] = useState<CateringOrder[]>(INITIAL_ORDERS);
   const [purchases, setPurchases] = useState<PurchaseOrder[]>(INITIAL_PURCHASES);
-  const [suppliers] = useState<Supplier[]>(INITIAL_SUPPLIERS);
+  const [suppliers, setSuppliers] = useState<Supplier[]>(INITIAL_SUPPLIERS);
   const [transfers, setTransfers] = useState<StockTransfer[]>(INITIAL_TRANSFERS);
   const [settlements, setSettlements] = useState<CashSettlement[]>(INITIAL_SETTLEMENTS);
 
@@ -131,12 +192,12 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
     tier: INITIAL_MENU_PACKAGES[2].tier,
     dietary: INITIAL_MENU_PACKAGES[2].dietary,
     pricePerPlate: INITIAL_MENU_PACKAGES[2].pricePerPlate,
-    plates: 250,
+    plates: 150,
     items: INITIAL_MENU_PACKAGES[2].items,
   };
 
   const [cartPackages, setCartPackages] = useState<CartPackageItem[]>([defaultCartPkg]);
-  const initialLog = computeRecommendedLogistics(250);
+  const initialLog = computeRecommendedLogistics(150);
   const [logistics, setLogistics] = useState<CartLogisticsConfig>({
     crew: initialLog.crew,
     selectedVehicleIds: initialLog.vehicleIds,
@@ -149,16 +210,21 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   const [lastConfirmedOrder, setLastConfirmedOrder] = useState<CateringOrder | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Hydrate from localStorage on mount
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.orders) setOrders(parsed.orders);
         if (parsed.menus) setMenus(parsed.menus);
+        if (parsed.customDishes) setCustomDishes(parsed.customDishes);
         if (parsed.vessels) setVessels(parsed.vessels);
+        if (parsed.vehicles) setVehicles(parsed.vehicles);
+        if (parsed.staff) setStaff(parsed.staff);
+        if (parsed.kitchens) setKitchens(parsed.kitchens);
+        if (parsed.counters) setCounters(parsed.counters);
+        if (parsed.orders) setOrders(parsed.orders);
         if (parsed.purchases) setPurchases(parsed.purchases);
+        if (parsed.suppliers) setSuppliers(parsed.suppliers);
         if (parsed.transfers) setTransfers(parsed.transfers);
         if (parsed.settlements) setSettlements(parsed.settlements);
         if (parsed.cartPackages) setCartPackages(parsed.cartPackages);
@@ -176,10 +242,16 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          orders,
           menus,
+          customDishes,
           vessels,
+          vehicles,
+          staff,
+          kitchens,
+          counters,
+          orders,
           purchases,
+          suppliers,
           transfers,
           settlements,
           cartPackages,
@@ -189,7 +261,23 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage quota errors
     }
-  }, [hydrated, orders, menus, vessels, purchases, transfers, settlements, cartPackages, logistics]);
+  }, [
+    hydrated,
+    menus,
+    customDishes,
+    vessels,
+    vehicles,
+    staff,
+    kitchens,
+    counters,
+    orders,
+    purchases,
+    suppliers,
+    transfers,
+    settlements,
+    cartPackages,
+    logistics,
+  ]);
 
   const setActiveRole = (role: UserRole) => {
     setActiveRoleState(role);
@@ -242,7 +330,7 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   }, [cartPackages, logistics, vehicles]);
 
   const autoScaleLogistics = (platesOverride?: number) => {
-    const plates = platesOverride ?? (totalCartPlates || 150);
+    const plates = platesOverride ?? (totalCartPlates || 100);
     const rec = computeRecommendedLogistics(plates);
     setLogistics((prev) => ({
       ...prev,
@@ -253,7 +341,7 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addPackageToCart = (pkg: MenuPackage, plates?: number, customNotes?: string) => {
-    const qty = plates ?? pkg.minPlates;
+    const qty = Math.max(1, plates ?? pkg.minPlates);
     setCartPackages((prev) => {
       const existing = prev.find((i) => i.packageId === pkg.id && !customNotes);
       let next: CartPackageItem[];
@@ -290,30 +378,49 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
     setIsCartOpen(true);
   };
 
+  // Flexible +1 / -1 / exact number input (min 1 plate, never forces multiples of 25)
   const updateCartItemPlates = (cartItemId: string, plates: number) => {
-    const safe = Math.max(25, plates);
-    setCartPackages((prev) => {
-      const next = prev.map((i) => (i.cartItemId === cartItemId ? { ...i, plates: safe } : i));
-      const nextTotal = next.reduce((s, x) => s + x.plates, 0);
-      const rec = computeRecommendedLogistics(nextTotal);
-      setLogistics((l) => ({
-        ...l,
-        crew: rec.crew,
-        selectedVehicleIds: rec.vehicleIds,
-        selectedVessels: rec.vessels,
-      }));
-      return next;
-    });
+    const safe = Math.max(1, Math.round(plates));
+    setCartPackages((prev) =>
+      prev.map((i) => (i.cartItemId === cartItemId ? { ...i, plates: safe } : i))
+    );
   };
 
   const removeCartItem = (cartItemId: string) => {
     setCartPackages((prev) => prev.filter((i) => i.cartItemId !== cartItemId));
   };
 
+  const clearCart = () => {
+    setCartPackages([]);
+  };
+
   const updateCrewCount = (roleId: string, count: number) => {
     setLogistics((prev) => ({
       ...prev,
       crew: prev.crew.map((c) => (c.roleId === roleId ? { ...c, count: Math.max(0, count) } : c)),
+    }));
+  };
+
+  const addCustomCrewRole = (roleName: string, count: number, ratePerEvent: number) => {
+    if (!roleName.trim()) return;
+    setLogistics((prev) => ({
+      ...prev,
+      crew: [
+        ...prev.crew,
+        {
+          roleId: `role-${Date.now()}`,
+          roleName: roleName.trim(),
+          count: Math.max(1, count),
+          ratePerEvent: Math.max(0, ratePerEvent),
+        },
+      ],
+    }));
+  };
+
+  const removeCrewRole = (roleId: string) => {
+    setLogistics((prev) => ({
+      ...prev,
+      crew: prev.crew.filter((c) => c.roleId !== roleId),
     }));
   };
 
@@ -335,8 +442,8 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
 
   const updateVesselQty = (vesselId: string, qty: number) => {
     const inv = vessels.find((v) => v.id === vesselId);
-    const maxAvail = inv ? inv.totalStock - inv.inUseAtEvents - inv.damagedOrRepair : 9999;
-    const clamped = Math.max(0, Math.min(qty, maxAvail));
+    const maxAvail = inv ? Math.max(0, inv.totalStock - inv.inUseAtEvents - inv.damagedOrRepair) : 99999;
+    const clamped = Math.max(0, Math.min(Math.round(qty), maxAvail));
     setLogistics((prev) => {
       const exists = prev.selectedVessels.find((v) => v.vesselId === vesselId);
       if (exists) {
@@ -363,10 +470,23 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const addCustomMenuPackage = (pkg: MenuPackage) => {
-    setMenus((prev) => [pkg, ...prev]);
-  };
+  // Menus & Dishes CRUD
+  const addCustomMenuPackage = (pkg: MenuPackage) => setMenus((prev) => [pkg, ...prev]);
+  const updateMenuPackage = (pkg: MenuPackage) =>
+    setMenus((prev) => prev.map((m) => (m.id === pkg.id ? pkg : m)));
+  const deleteMenuPackage = (id: string) =>
+    setMenus((prev) => prev.filter((m) => m.id !== id));
 
+  const addCustomDish = (dish: DishItem) => setCustomDishes((prev) => [dish, ...prev]);
+  const deleteCustomDish = (id: string) =>
+    setCustomDishes((prev) => prev.filter((d) => d.id !== id));
+
+  // Vessels CRUD
+  const addVesselItem = (item: VesselInventoryItem) => setVessels((prev) => [item, ...prev]);
+  const updateVesselItem = (item: VesselInventoryItem) =>
+    setVessels((prev) => prev.map((v) => (v.id === item.id ? item : v)));
+  const deleteVesselItem = (id: string) =>
+    setVessels((prev) => prev.filter((v) => v.id !== id));
   const adjustVesselStock = (vesselId: string, delta: number) => {
     setVessels((prev) =>
       prev.map((v) =>
@@ -375,21 +495,89 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // Vehicles CRUD
+  const addVehicle = (vehicle: TransportVehicle) => setVehicles((prev) => [vehicle, ...prev]);
+  const updateVehicle = (vehicle: TransportVehicle) =>
+    setVehicles((prev) => prev.map((v) => (v.id === vehicle.id ? vehicle : v)));
+  const deleteVehicle = (id: string) =>
+    setVehicles((prev) => prev.filter((v) => v.id !== id));
+
+  // Staff CRUD
+  const addStaffMember = (member: StaffMember) => setStaff((prev) => [member, ...prev]);
+  const updateStaffMember = (member: StaffMember) =>
+    setStaff((prev) => prev.map((s) => (s.id === member.id ? member : s)));
+  const deleteStaffMember = (id: string) =>
+    setStaff((prev) => prev.filter((s) => s.id !== id));
+
+  // Kitchens CRUD
+  const addKitchenBranch = (branch: KitchenBranch) => setKitchens((prev) => [branch, ...prev]);
+  const updateKitchenBranch = (branch: KitchenBranch) =>
+    setKitchens((prev) => prev.map((k) => (k.id === branch.id ? branch : k)));
+  const deleteKitchenBranch = (id: string) =>
+    setKitchens((prev) => prev.filter((k) => k.id !== id));
+
+  // Service Counters CRUD
+  const addServiceCounter = (counter: ServiceCounter) => setCounters((prev) => [counter, ...prev]);
+  const updateServiceCounter = (counter: ServiceCounter) =>
+    setCounters((prev) => prev.map((c) => (c.id === counter.id ? counter : c)));
+  const deleteServiceCounter = (id: string) =>
+    setCounters((prev) => prev.filter((c) => c.id !== id));
+
+  // Orders CRUD
+  const updateOrder = (order: CateringOrder) =>
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? order : o)));
+  const updateOrderStatus = (orderId: string, status: CateringOrder["status"]) => {
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+  };
+  const deleteOrder = (id: string) => setOrders((prev) => prev.filter((o) => o.id !== id));
+
+  // Purchases CRUD
+  const addPurchaseOrder = (po: PurchaseOrder) => setPurchases((prev) => [po, ...prev]);
+  const updatePurchaseOrder = (po: PurchaseOrder) =>
+    setPurchases((prev) => prev.map((p) => (p.id === po.id ? po : p)));
   const approvePurchaseOrder = (poId: string) => {
     setPurchases((prev) =>
       prev.map((po) => (po.id === poId ? { ...po, status: "Received" } : po))
     );
   };
+  const deletePurchaseOrder = (id: string) =>
+    setPurchases((prev) => prev.filter((p) => p.id !== id));
 
+  // Suppliers CRUD
+  const addSupplier = (supplier: Supplier) => setSuppliers((prev) => [supplier, ...prev]);
+  const updateSupplier = (supplier: Supplier) =>
+    setSuppliers((prev) => prev.map((s) => (s.id === supplier.id ? supplier : s)));
+  const deleteSupplier = (id: string) =>
+    setSuppliers((prev) => prev.filter((s) => s.id !== id));
+
+  // Transfers CRUD
+  const addStockTransfer = (transfer: StockTransfer) => setTransfers((prev) => [transfer, ...prev]);
+  const updateStockTransfer = (transfer: StockTransfer) =>
+    setTransfers((prev) => prev.map((t) => (t.id === transfer.id ? transfer : t)));
   const updateTransferStatus = (transferId: string, status: StockTransfer["status"]) => {
     setTransfers((prev) =>
       prev.map((t) => (t.id === transferId ? { ...t, status } : t))
     );
   };
+  const deleteStockTransfer = (id: string) =>
+    setTransfers((prev) => prev.filter((t) => t.id !== id));
 
-  const updateOrderStatus = (orderId: string, status: CateringOrder["status"]) => {
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
-  };
+  // Settlements CRUD
+  const addCashSettlement = (settlement: CashSettlement) =>
+    setSettlements((prev) => [settlement, ...prev]);
+  const toggleSettlementStatus = (id: string) =>
+    setSettlements((prev) =>
+      prev.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              status: s.status === "Settled" ? "Pending Verification" : "Settled",
+            }
+          : s
+      )
+    );
+  const deleteCashSettlement = (id: string) =>
+    setSettlements((prev) => prev.filter((s) => s.id !== id));
 
   const placeOrder = (input: CheckoutInput): CateringOrder => {
     const orderSeq = 1045 + orders.length;
@@ -471,7 +659,6 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       setSettlements((prev) => [settlement, ...prev]);
     }
 
-    // Create stock transfer & reserve vessels
     const firstVehicle = vehicles.find((v) => v.id === logistics.selectedVehicleIds[0]);
     const totalVesselUnits = logistics.selectedVessels.reduce((s, v) => s + v.quantity, 0);
     const newTransfer: StockTransfer = {
@@ -518,14 +705,19 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
     setMenus(INITIAL_MENU_PACKAGES);
+    setCustomDishes(CUSTOM_DISH_CATALOG);
     setVessels(INITIAL_VESSELS_INVENTORY);
     setVehicles(INITIAL_VEHICLES);
+    setStaff(INITIAL_STAFF);
+    setKitchens(INITIAL_KITCHENS);
+    setCounters(INITIAL_COUNTERS);
     setOrders(INITIAL_ORDERS);
     setPurchases(INITIAL_PURCHASES);
+    setSuppliers(INITIAL_SUPPLIERS);
     setTransfers(INITIAL_TRANSFERS);
     setSettlements(INITIAL_SETTLEMENTS);
     setCartPackages([defaultCartPkg]);
-    const rec = computeRecommendedLogistics(250);
+    const rec = computeRecommendedLogistics(150);
     setLogistics({
       crew: rec.crew,
       selectedVehicleIds: rec.vehicleIds,
@@ -544,20 +736,54 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
         setActiveSection,
         menus,
         addCustomMenuPackage,
+        updateMenuPackage,
+        deleteMenuPackage,
+        customDishes,
+        addCustomDish,
+        deleteCustomDish,
         vessels,
+        addVesselItem,
+        updateVesselItem,
+        deleteVesselItem,
         adjustVesselStock,
         vehicles,
+        addVehicle,
+        updateVehicle,
+        deleteVehicle,
         staff,
+        addStaffMember,
+        updateStaffMember,
+        deleteStaffMember,
         kitchens,
+        addKitchenBranch,
+        updateKitchenBranch,
+        deleteKitchenBranch,
         counters,
+        addServiceCounter,
+        updateServiceCounter,
+        deleteServiceCounter,
         orders,
-        purchases,
-        approvePurchaseOrder,
-        suppliers,
-        transfers,
-        updateTransferStatus,
-        settlements,
+        updateOrder,
         updateOrderStatus,
+        deleteOrder,
+        purchases,
+        addPurchaseOrder,
+        updatePurchaseOrder,
+        approvePurchaseOrder,
+        deletePurchaseOrder,
+        suppliers,
+        addSupplier,
+        updateSupplier,
+        deleteSupplier,
+        transfers,
+        addStockTransfer,
+        updateStockTransfer,
+        updateTransferStatus,
+        deleteStockTransfer,
+        settlements,
+        addCashSettlement,
+        toggleSettlementStatus,
+        deleteCashSettlement,
         cartPackages,
         logistics,
         totalCartPlates,
@@ -566,8 +792,11 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
         addPackageToCart,
         updateCartItemPlates,
         removeCartItem,
+        clearCart,
         autoScaleLogistics,
         updateCrewCount,
+        addCustomCrewRole,
+        removeCrewRole,
         toggleVehicle,
         setDistanceKm,
         updateVesselQty,

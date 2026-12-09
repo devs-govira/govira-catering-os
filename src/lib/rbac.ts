@@ -7,6 +7,7 @@ export interface RoleConfig {
   personName: string;
   designation: string;
   badgeColor: string;
+  sidebarBadgeColor: string;
   description: string;
   canViewRevenue: boolean;
   canViewProfitMargins: boolean;
@@ -23,9 +24,10 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
     shortLabel: "Super Admin",
     personName: "Nandakumar Reddy",
     designation: "Founder & Managing Director — A-to-Z Full Access",
-    badgeColor: "bg-teal-500/15 text-teal-300 border-teal-500/40",
+    badgeColor: "bg-teal-50 text-teal-700 border-teal-200",
+    sidebarBadgeColor: "bg-teal-500/15 text-teal-300 border-teal-500/40",
     description:
-      "Full A-to-Z visibility: Gross Revenue, Net Profit Margins, Cash Settlements, Owner Intelligence, Procurement Spend, Fleet, Crew & RBAC.",
+      "Full A-to-Z visibility: Gross Revenue, Net Profit Margins, Cash Settlements, Owner Intelligence, Procurement Spend, Fleet, Crew & Full Edit Controls.",
     canViewRevenue: true,
     canViewProfitMargins: true,
     canViewFinancialTotals: true,
@@ -56,7 +58,8 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
     shortLabel: "Sub-Admin 1",
     personName: "Chef Raghavendra Rao",
     designation: "Executive Kitchen & Inventory Head",
-    badgeColor: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+    badgeColor: "bg-amber-50 text-amber-700 border-amber-200",
+    sidebarBadgeColor: "bg-amber-500/15 text-amber-300 border-amber-500/40",
     description:
       "Manages Menus (Basic/Starter/Premium/Custom), Central Kitchens, Service Counters, Vessels & Stock, Procurement & Suppliers. Company Revenue & P&L hidden.",
     canViewRevenue: false,
@@ -83,7 +86,8 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
     shortLabel: "Sub-Admin 2",
     personName: "Karthikeya Varma",
     designation: "Event Dispatch, Transport & Crew Lead",
-    badgeColor: "bg-sky-500/15 text-sky-300 border-sky-500/40",
+    badgeColor: "bg-sky-50 text-sky-700 border-sky-200",
+    sidebarBadgeColor: "bg-sky-500/15 text-sky-300 border-sky-500/40",
     description:
       "Manages Event Dispatch, Transport Fleet, People Involved (Chefs/Servers/Drivers), Vessel Transfers & Service Counters. Revenue, Cash & Vendor Costs hidden.",
     canViewRevenue: false,
@@ -114,7 +118,6 @@ export interface NavGroup {
   }[];
 }
 
-// Mirrors the 3 uploaded screenshots of GOVIRA LIQUOROS adapted to GOVIRA CATERINGOS
 export const NAV_GROUPS: NavGroup[] = [
   {
     title: "OPERATIONS",

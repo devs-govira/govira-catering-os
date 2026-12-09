@@ -49,7 +49,6 @@ export function OverviewView() {
   const readyVehicles = vehicles.filter((v) => v.status === "Ready at Hub").length;
   const pendingPOs = purchases.filter((p) => p.status === "Pending Approval").length;
 
-  // Monthly revenue chart data for Super Admin
   const monthlySeries = [
     { month: "Jul", rev: 1850000, profit: 690000, plates: 3400 },
     { month: "Aug", rev: 2120000, profit: 810000, plates: 4100 },
@@ -60,7 +59,6 @@ export function OverviewView() {
   ];
   const maxMonthlyRev = Math.max(...monthlySeries.map((m) => m.rev));
 
-  // Tier mix
   const tierCounts = {
     Basic: orders.filter((o) => o.packages.some((p) => p.tier === "Basic")).length,
     Starter: orders.filter((o) => o.packages.some((p) => p.tier === "Starter")).length,
@@ -70,20 +68,20 @@ export function OverviewView() {
 
   return (
     <div className="space-y-6">
-      {/* RBAC Context Banner */}
+      {/* RBAC Role Banner */}
       <div
-        className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center ${
+        className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center ${
           roleConfig.canViewRevenue
-            ? "border-teal-500/30 bg-gradient-to-r from-teal-950/60 via-[#0D1526] to-emerald-950/40"
-            : "border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-[#0D1526] to-slate-900"
+            ? "border-teal-200 bg-gradient-to-r from-teal-50 via-white to-emerald-50"
+            : "border-amber-200 bg-gradient-to-r from-amber-50 via-white to-slate-50"
         }`}
       >
         <div className="flex items-start gap-3">
           <div
             className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
               roleConfig.canViewRevenue
-                ? "bg-teal-500/20 text-teal-300"
-                : "bg-amber-500/20 text-amber-300"
+                ? "bg-teal-600 text-white"
+                : "bg-amber-500 text-white"
             }`}
           >
             {roleConfig.canViewRevenue ? (
@@ -93,29 +91,29 @@ export function OverviewView() {
             )}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white">{roleConfig.label}</span>
-              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${roleConfig.badgeColor}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-slate-900">{roleConfig.label}</span>
+              <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${roleConfig.badgeColor}`}>
                 {roleConfig.canViewRevenue ? "FULL A-TO-Z VISIBILITY" : "SCOPED ACCESS"}
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-300">{roleConfig.description}</p>
+            <p className="mt-1 text-xs text-slate-600">{roleConfig.description}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={() => setActiveSection("order-builder")}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-teal-400"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
           >
             <ShoppingCart className="h-3.5 w-3.5" />
             Open Order Builder
           </button>
           <button
             onClick={() => setIsCartOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
             View Cart
-            <ArrowUpRight className="h-3.5 w-3.5 text-teal-400" />
+            <ArrowUpRight className="h-3.5 w-3.5 text-teal-600" />
           </button>
         </div>
       </div>
@@ -126,7 +124,7 @@ export function OverviewView() {
           <KpiCard
             label="Gross Catering Revenue"
             value={formatINR(totalRevenue)}
-            sub={`${formatINR(totalCollected)} collected • ${formatINR(totalRevenue - totalCollected)} balance due`}
+            sub={`${formatINR(totalCollected)} collected • ${formatINR(totalRevenue - totalCollected)} due`}
             icon={IndianRupee}
             accent="teal"
             badge="+24.8% MoM"
@@ -234,25 +232,24 @@ export function OverviewView() {
 
       {/* Charts & Breakdown Row */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left 2 cols: Revenue chart for Super Admin OR Operational Dispatch Schedule for Sub-Admins */}
-        <div className="rounded-2xl border border-slate-800/80 bg-[#0D1526] p-5 lg:col-span-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
           {roleConfig.canViewRevenue ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-bold text-slate-900">
                     6-Month Revenue vs Net Profit Trend
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Super Admin financial telemetry across Wedding, Corporate & Private bookings
                   </p>
                 </div>
                 <div className="flex items-center gap-4 text-xs">
-                  <span className="flex items-center gap-1.5 text-teal-300">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-teal-400" /> Gross Revenue
+                  <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-teal-600" /> Gross Revenue
                   </span>
-                  <span className="flex items-center gap-1.5 text-emerald-300">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/60" /> Net Profit
+                  <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" /> Net Profit
                   </span>
                 </div>
               </div>
@@ -263,20 +260,20 @@ export function OverviewView() {
                   const profH = Math.round((m.profit / maxMonthlyRev) * 160);
                   return (
                     <div key={m.month} className="group flex flex-col items-center gap-2">
-                      <div className="text-[10px] font-semibold text-slate-400 opacity-0 transition group-hover:opacity-100">
+                      <div className="text-[10px] font-bold text-slate-700 opacity-0 transition group-hover:opacity-100">
                         {formatINR(m.rev)}
                       </div>
                       <div className="flex h-[168px] w-full items-end justify-center gap-1.5">
                         <div
                           style={{ height: `${revH}px` }}
-                          className="w-4 rounded-t-md bg-gradient-to-t from-teal-600 to-teal-400 transition-all group-hover:brightness-110 sm:w-6"
+                          className="w-4 rounded-t-md bg-gradient-to-t from-teal-600 to-teal-400 transition-all group-hover:brightness-105 sm:w-6"
                         />
                         <div
                           style={{ height: `${profH}px` }}
-                          className="w-4 rounded-t-md bg-gradient-to-t from-emerald-700 to-emerald-400/80 transition-all group-hover:brightness-110 sm:w-6"
+                          className="w-4 rounded-t-md bg-gradient-to-t from-emerald-500 to-emerald-300 transition-all group-hover:brightness-105 sm:w-6"
                         />
                       </div>
-                      <div className="text-xs font-semibold text-slate-300">{m.month}</div>
+                      <div className="text-xs font-bold text-slate-800">{m.month}</div>
                       <div className="text-[10px] text-slate-500">
                         {m.plates.toLocaleString("en-IN")} pl
                       </div>
@@ -289,14 +286,14 @@ export function OverviewView() {
             <>
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-bold text-slate-900">
                     Kitchen Production & Venue Dispatch Queue
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Real-time plates, people involved & vessel load (financial columns hidden)
                   </p>
                 </div>
-                <span className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                   {orders.length} Events
                 </span>
               </div>
@@ -304,28 +301,28 @@ export function OverviewView() {
                 {orders.map((ord) => (
                   <div
                     key={ord.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#080D18] p-3.5"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-teal-400">{ord.orderNumber}</span>
-                        <span className="text-sm font-semibold text-white">{ord.clientName}</span>
+                        <span className="text-xs font-bold text-teal-700">{ord.orderNumber}</span>
+                        <span className="text-sm font-semibold text-slate-900">{ord.clientName}</span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span className="flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" /> {ord.eventDate} ({ord.mealSlot})
                         </span>
                         <span>• {ord.venueName}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 text-xs">
-                      <span className="rounded-lg bg-slate-800 px-2.5 py-1 font-semibold text-slate-200">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-800">
                         {ord.totalPlates} Plates
                       </span>
-                      <span className="rounded-lg bg-slate-800 px-2.5 py-1 font-semibold text-sky-300">
+                      <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-semibold text-sky-700">
                         {ord.totalPeopleInvolved} Crew
                       </span>
-                      <span className="rounded-lg border border-teal-500/30 bg-teal-500/10 px-2.5 py-1 font-semibold text-teal-300">
+                      <span className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 font-semibold text-teal-700">
                         {ord.status}
                       </span>
                     </div>
@@ -338,30 +335,30 @@ export function OverviewView() {
 
         {/* Right col: Menu Tier Mix & Kitchen Health */}
         <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-800/80 bg-[#0D1526] p-5">
-            <h2 className="text-sm font-bold text-white">Menu Tier Demand</h2>
-            <p className="text-xs text-slate-400">Basic • Starter • Premium • Custom</p>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-sm font-bold text-slate-900">Menu Tier Demand</h2>
+            <p className="text-xs text-slate-500">Basic • Starter • Premium • Custom</p>
             <div className="mt-4 space-y-3">
               {(["Premium", "Starter", "Basic", "Custom"] as const).map((tier) => {
                 const count = tierCounts[tier];
                 const pct = orders.length > 0 ? Math.round((count / orders.length) * 100) : 0;
                 const barColor =
                   tier === "Premium"
-                    ? "bg-teal-400"
+                    ? "bg-teal-600"
                     : tier === "Starter"
-                      ? "bg-sky-400"
+                      ? "bg-sky-500"
                       : tier === "Basic"
-                        ? "bg-slate-400"
-                        : "bg-amber-400";
+                        ? "bg-slate-500"
+                        : "bg-amber-500";
                 return (
                   <div key={tier}>
                     <div className="mb-1 flex justify-between text-xs">
-                      <span className="font-medium text-slate-200">{tier} Tier</span>
-                      <span className="text-slate-400">
+                      <span className="font-semibold text-slate-700">{tier} Tier</span>
+                      <span className="text-slate-500">
                         {count} events ({pct}%)
                       </span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.max(pct, 6)}%` }} />
                     </div>
                   </div>
@@ -370,25 +367,35 @@ export function OverviewView() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800/80 bg-[#0D1526] p-5">
-            <h2 className="text-sm font-bold text-white">Govira Kitchen Hubs</h2>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900">Govira Kitchen Hubs</h2>
+              {roleConfig.allowedSections.includes("kitchens") && (
+                <button
+                  onClick={() => setActiveSection("kitchens")}
+                  className="text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  Manage →
+                </button>
+              )}
+            </div>
             <div className="mt-3 space-y-2.5">
               {kitchens.map((k) => (
                 <div
                   key={k.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#080D18] px-3 py-2.5"
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
                 >
                   <div>
-                    <div className="text-xs font-semibold text-white">{k.name}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs font-semibold text-slate-900">{k.name}</div>
+                    <div className="text-[11px] text-slate-500">
                       Hygiene {k.hygieneScore}% • {k.activeOrdersToday} active today
                     </div>
                   </div>
                   <span
                     className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
                       k.status === "Peak Load"
-                        ? "bg-amber-500/20 text-amber-300"
-                        : "bg-emerald-500/20 text-emerald-300"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-emerald-100 text-emerald-800"
                     }`}
                   >
                     {k.status}
@@ -401,20 +408,20 @@ export function OverviewView() {
       </div>
 
       {/* Recent Event Orders Table */}
-      <div className="rounded-2xl border border-slate-800/80 bg-[#0D1526] p-5">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-white">Live Catering Event Pipeline</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="text-sm font-bold text-slate-900">Live Catering Event Pipeline</h2>
+            <p className="text-xs text-slate-500">
               End-to-end tracking of Plates, Crew, Transport, Vessels & Order Status
             </p>
           </div>
           {roleConfig.canViewRevenue && (
             <button
               onClick={() => setActiveSection("sales")}
-              className="text-xs font-semibold text-teal-400 hover:text-teal-300"
+              className="text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline"
             >
-              Open Full Revenue Ledger →
+              Manage & Edit Orders →
             </button>
           )}
         </div>
@@ -422,7 +429,7 @@ export function OverviewView() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400">
+              <tr className="border-b border-slate-200 text-slate-500">
                 <th className="pb-3 font-semibold">Order</th>
                 <th className="pb-3 font-semibold">Event & Venue</th>
                 <th className="pb-3 font-semibold">Menu Tier</th>
@@ -432,30 +439,30 @@ export function OverviewView() {
                 <th className="pb-3 font-semibold">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-slate-100">
               {orders.map((ord) => (
-                <tr key={ord.id} className="hover:bg-slate-800/30">
-                  <td className="py-3 font-bold text-teal-400">{ord.orderNumber}</td>
+                <tr key={ord.id} className="hover:bg-slate-50">
+                  <td className="py-3 font-bold text-teal-700">{ord.orderNumber}</td>
                   <td className="py-3">
-                    <div className="font-semibold text-white">{ord.clientName}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="font-semibold text-slate-900">{ord.clientName}</div>
+                    <div className="text-[11px] text-slate-500">
                       {ord.eventDate} • {ord.venueName}
                     </div>
                   </td>
                   <td className="py-3">
-                    <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-200">
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                       {ord.packages.map((p) => p.tier).join(", ")}
                     </span>
                   </td>
-                  <td className="py-3 font-semibold text-white">{ord.totalPlates}</td>
-                  <td className="py-3 text-slate-300">
+                  <td className="py-3 font-semibold text-slate-900">{ord.totalPlates}</td>
+                  <td className="py-3 text-slate-600">
                     {ord.totalPeopleInvolved} crew • {ord.vehicleIds.length} vans
                   </td>
                   {roleConfig.canViewRevenue && (
-                    <td className="py-3 font-bold text-emerald-300">{formatINR(ord.grandTotal)}</td>
+                    <td className="py-3 font-bold text-emerald-700">{formatINR(ord.grandTotal)}</td>
                   )}
                   <td className="py-3">
-                    <span className="rounded-full border border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-teal-300">
+                    <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700">
                       {ord.status}
                     </span>
                   </td>
@@ -484,26 +491,26 @@ function KpiCard({
   accent: "teal" | "emerald" | "sky" | "amber" | "slate";
   badge: string;
 }) {
-  const accentMap = {
-    teal: "bg-teal-500/15 text-teal-400 border-teal-500/30",
-    emerald: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-    sky: "bg-sky-500/15 text-sky-400 border-sky-500/30",
-    amber: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-    slate: "bg-slate-800 text-slate-400 border-slate-700",
+  const iconBoxMap = {
+    teal: "bg-teal-50 text-teal-700 border-teal-200",
+    emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    sky: "bg-sky-50 text-sky-700 border-sky-200",
+    amber: "bg-amber-50 text-amber-700 border-amber-200",
+    slate: "bg-slate-100 text-slate-500 border-slate-200",
   };
   return (
-    <div className="rounded-2xl border border-slate-800/80 bg-[#0D1526] p-4 transition hover:border-slate-700">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300">
       <div className="flex items-center justify-between">
-        <div className={`flex h-9 w-9 items-center justify-center rounded-xl border ${accentMap[accent]}`}>
+        <div className={`flex h-9 w-9 items-center justify-center rounded-xl border ${iconBoxMap[accent]}`}>
           <Icon className="h-4 w-4" />
         </div>
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${accentMap[accent]}`}>
+        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${iconBoxMap[accent]}`}>
           {badge}
         </span>
       </div>
-      <div className="mt-3 text-xs font-medium text-slate-400">{label}</div>
-      <div className="mt-1 text-xl font-bold tracking-tight text-white">{value}</div>
-      <div className="mt-1 truncate text-[11px] text-slate-400">{sub}</div>
+      <div className="mt-3 text-xs font-medium text-slate-500">{label}</div>
+      <div className="mt-1 text-xl font-bold tracking-tight text-slate-900">{value}</div>
+      <div className="mt-1 truncate text-[11px] text-slate-500">{sub}</div>
     </div>
   );
 }
