@@ -5,7 +5,6 @@ import {
   AlertCircle,
   Check,
   ExternalLink,
-  Fuel,
   Pencil,
   Phone,
   Plus,
@@ -655,7 +654,6 @@ export function TransportView() {
     driverName: "",
     driverPhone: "+91 ",
     status: "Ready at Hub",
-    fuelLevelPercent: 90,
   });
 
   const openCreate = () => {
@@ -670,7 +668,6 @@ export function TransportView() {
       driverName: "",
       driverPhone: "+91 ",
       status: "Ready at Hub",
-      fuelLevelPercent: 90,
     });
     setModalOpen(true);
   };
@@ -687,7 +684,6 @@ export function TransportView() {
       driverName: v.driverName,
       driverPhone: v.driverPhone,
       status: v.status,
-      fuelLevelPercent: v.fuelLevelPercent,
     });
     setModalOpen(true);
   };
@@ -789,12 +785,6 @@ export function TransportView() {
               <div className="flex justify-between">
                 <span className="text-slate-500">Driver</span>
                 <span className="font-medium text-slate-800">{v.driverName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1 text-slate-500">
-                  <Fuel className="h-3.5 w-3.5" /> Fuel Level
-                </span>
-                <span className="font-bold text-emerald-700">{v.fuelLevelPercent}%</span>
               </div>
               {canSeeFinancials && (
                 <div className="flex justify-between border-t border-slate-200 pt-1.5">

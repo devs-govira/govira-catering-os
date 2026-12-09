@@ -305,7 +305,6 @@ export const INITIAL_VEHICLES: TransportVehicle[] = [
     driverName: "Srinivas Rao",
     driverPhone: "+91 98481 22014",
     status: "Ready at Hub",
-    fuelLevelPercent: 92,
   },
   {
     id: "veh-2",
@@ -318,7 +317,6 @@ export const INITIAL_VEHICLES: TransportVehicle[] = [
     driverName: "Venkatesh Naik",
     driverPhone: "+91 98481 44019",
     status: "At Venue",
-    fuelLevelPercent: 74,
   },
   {
     id: "veh-3",
@@ -331,7 +329,6 @@ export const INITIAL_VEHICLES: TransportVehicle[] = [
     driverName: "Mahesh Babu K",
     driverPhone: "+91 99123 77811",
     status: "Ready at Hub",
-    fuelLevelPercent: 86,
   },
   {
     id: "veh-4",
@@ -344,7 +341,6 @@ export const INITIAL_VEHICLES: TransportVehicle[] = [
     driverName: "Prasad V",
     driverPhone: "+91 97019 35118",
     status: "En Route",
-    fuelLevelPercent: 68,
   },
   {
     id: "veh-5",
@@ -357,7 +353,6 @@ export const INITIAL_VEHICLES: TransportVehicle[] = [
     driverName: "Ramesh G",
     driverPhone: "+91 94401 88210",
     status: "Ready at Hub",
-    fuelLevelPercent: 95,
   },
 ];
 

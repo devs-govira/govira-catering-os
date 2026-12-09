@@ -115,7 +115,6 @@ export interface TransportVehicle {
   driverName: string;
   driverPhone: string;
   status: "Ready at Hub" | "En Route" | "At Venue" | "Maintenance";
-  fuelLevelPercent: number;
 }
 
 export interface CartPackageItem {
