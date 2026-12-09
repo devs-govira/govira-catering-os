@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -34,6 +34,7 @@ export function OverviewView() {
   } = useCatering();
 
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
 
   const totalRevenue = orders.reduce((s, o) => s + o.grandTotal, 0);
   const totalCollected = orders.reduce((s, o) => s + o.amountPaid, 0);
@@ -55,9 +56,17 @@ export function OverviewView() {
     { month: "Sep", rev: 2490000, profit: 965000, plates: 4850 },
     { month: "Oct", rev: 3180000, profit: 1270000, plates: 6100 },
     { month: "Nov", rev: 3640000, profit: 1490000, plates: 7200 },
-    { month: "Dec", rev: totalRevenue + 2800000, profit: totalProfit + 1120000, plates: totalPlatesBooked + 5400 },
+    {
+      month: "Dec",
+      rev: totalRevenue + 2800000,
+      profit: totalProfit + 1120000,
+      plates: totalPlatesBooked + 5400,
+    },
   ];
   const maxMonthlyRev = Math.max(...monthlySeries.map((m) => m.rev));
+  const [selectedMonth, setSelectedMonth] = useState<string>("Dec");
+  const activeMonthPoint =
+    monthlySeries.find((m) => m.month === selectedMonth) || monthlySeries[monthlySeries.length - 1];
 
   const tierCounts = {
     Basic: orders.filter((o) => o.packages.some((p) => p.tier === "Basic")).length,
@@ -71,7 +80,7 @@ export function OverviewView() {
       {/* RBAC Role Banner */}
       <div
         className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center ${
-          roleConfig.canViewRevenue
+          canSeeFinancials
             ? "border-teal-200 bg-gradient-to-r from-teal-50 via-white to-emerald-50"
             : "border-amber-200 bg-gradient-to-r from-amber-50 via-white to-slate-50"
         }`}
@@ -79,12 +88,10 @@ export function OverviewView() {
         <div className="flex items-start gap-3">
           <div
             className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-              roleConfig.canViewRevenue
-                ? "bg-teal-600 text-white"
-                : "bg-amber-500 text-white"
+              canSeeFinancials ? "bg-teal-600 text-white" : "bg-amber-500 text-white"
             }`}
           >
-            {roleConfig.canViewRevenue ? (
+            {canSeeFinancials ? (
               <ShieldCheck className="h-5 w-5" />
             ) : (
               <Lock className="h-5 w-5" />
@@ -93,15 +100,18 @@ export function OverviewView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-slate-900">{roleConfig.label}</span>
-              <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${roleConfig.badgeColor}`}>
-                {roleConfig.canViewRevenue ? "FULL A-TO-Z VISIBILITY" : "SCOPED ACCESS"}
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${roleConfig.badgeColor}`}
+              >
+                {canSeeFinancials ? "FULL A-TO-Z VISIBILITY" : "SCOPED ACCESS"}
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-600">{roleConfig.description}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setActiveSection("order-builder")}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
           >
@@ -109,6 +119,7 @@ export function OverviewView() {
             Open Order Builder
           </button>
           <button
+            type="button"
             onClick={() => setIsCartOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
@@ -119,12 +130,12 @@ export function OverviewView() {
       </div>
 
       {/* Role-Specific KPI Row */}
-      {roleConfig.canViewRevenue ? (
+      {canSeeFinancials ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
             label="Gross Catering Revenue"
             value={formatINR(totalRevenue)}
-            sub={`${formatINR(totalCollected)} collected • ${formatINR(totalRevenue - totalCollected)} due`}
+            sub={`${formatINR(totalCollected)} collected • ${formatINR(Math.max(0, totalRevenue - totalCollected))} due`}
             icon={IndianRupee}
             accent="teal"
             badge="+24.8% MoM"
@@ -232,8 +243,8 @@ export function OverviewView() {
 
       {/* Charts & Breakdown Row */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-          {roleConfig.canViewRevenue ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
+          {canSeeFinancials ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -241,10 +252,10 @@ export function OverviewView() {
                     6-Month Revenue vs Net Profit Trend
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Super Admin financial telemetry across Wedding, Corporate & Private bookings
+                    Tap or click any month bar to inspect figures (touch & desktop friendly)
                   </p>
                 </div>
-                <div className="flex items-center gap-4 text-xs">
+                <div className="flex items-center gap-3 text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-slate-700">
                     <span className="h-2.5 w-2.5 rounded-sm bg-teal-600" /> Gross Revenue
                   </span>
@@ -254,30 +265,57 @@ export function OverviewView() {
                 </div>
               </div>
 
-              <div className="mt-6 grid grid-cols-6 items-end gap-3 pt-4">
+              {/* Touch-friendly active month readout (replaces hover-only tooltips) */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/70 px-3 py-2 text-xs">
+                <span className="font-bold text-slate-900">
+                  {activeMonthPoint.month} Summary ({activeMonthPoint.plates.toLocaleString("en-IN")} plates)
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold text-teal-800">
+                    Rev: {formatINR(activeMonthPoint.rev)}
+                  </span>
+                  <span className="font-bold text-emerald-700">
+                    Profit: {formatINR(activeMonthPoint.profit)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-6 items-end gap-1.5 pt-2 sm:gap-3">
                 {monthlySeries.map((m) => {
-                  const revH = Math.round((m.rev / maxMonthlyRev) * 160);
-                  const profH = Math.round((m.profit / maxMonthlyRev) * 160);
+                  const revH = Math.round((m.rev / maxMonthlyRev) * 140);
+                  const profH = Math.round((m.profit / maxMonthlyRev) * 140);
+                  const isSelected = selectedMonth === m.month;
                   return (
-                    <div key={m.month} className="group flex flex-col items-center gap-2">
-                      <div className="text-[10px] font-bold text-slate-700 opacity-0 transition group-hover:opacity-100">
-                        {formatINR(m.rev)}
+                    <button
+                      type="button"
+                      key={m.month}
+                      onClick={() => setSelectedMonth(m.month)}
+                      aria-label={`${m.month}: Revenue ${formatINR(m.rev)}, Profit ${formatINR(m.profit)}`}
+                      aria-pressed={isSelected}
+                      className={`flex flex-col items-center gap-1.5 rounded-xl p-1.5 transition ${
+                        isSelected ? "bg-slate-100 ring-1 ring-teal-500/40" : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold text-teal-700">
+                        {Math.round(m.rev / 100000)}L
                       </div>
-                      <div className="flex h-[168px] w-full items-end justify-center gap-1.5">
+                      <div className="flex h-[144px] w-full items-end justify-center gap-1">
                         <div
                           style={{ height: `${revH}px` }}
-                          className="w-4 rounded-t-md bg-gradient-to-t from-teal-600 to-teal-400 transition-all group-hover:brightness-105 sm:w-6"
+                          className="w-3 rounded-t-md bg-gradient-to-t from-teal-600 to-teal-400 sm:w-5"
                         />
                         <div
                           style={{ height: `${profH}px` }}
-                          className="w-4 rounded-t-md bg-gradient-to-t from-emerald-500 to-emerald-300 transition-all group-hover:brightness-105 sm:w-6"
+                          className="w-3 rounded-t-md bg-gradient-to-t from-emerald-500 to-emerald-300 sm:w-5"
                         />
                       </div>
-                      <div className="text-xs font-bold text-slate-800">{m.month}</div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[11px] font-bold text-slate-800 sm:text-xs">
+                        {m.month}
+                      </div>
+                      <div className="hidden text-[10px] text-slate-500 sm:block">
                         {m.plates.toLocaleString("en-IN")} pl
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -315,7 +353,7 @@ export function OverviewView() {
                         <span>• {ord.venueName}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-800">
                         {ord.totalPlates} Plates
                       </span>
@@ -359,7 +397,10 @@ export function OverviewView() {
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.max(pct, 6)}%` }} />
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${Math.max(pct, 6)}%` }}
+                      />
                     </div>
                   </div>
                 );
@@ -372,6 +413,7 @@ export function OverviewView() {
               <h2 className="text-sm font-bold text-slate-900">Govira Kitchen Hubs</h2>
               {roleConfig.allowedSections.includes("kitchens") && (
                 <button
+                  type="button"
                   onClick={() => setActiveSection("kitchens")}
                   className="text-[11px] font-semibold text-teal-700 hover:underline"
                 >
@@ -383,16 +425,16 @@ export function OverviewView() {
               {kitchens.map((k) => (
                 <div
                   key={k.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
                 >
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900">{k.name}</div>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-slate-900">{k.name}</div>
                     <div className="text-[11px] text-slate-500">
                       Hygiene {k.hygieneScore}% • {k.activeOrdersToday} active today
                     </div>
                   </div>
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                    className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${
                       k.status === "Peak Load"
                         ? "bg-amber-100 text-amber-800"
                         : "bg-emerald-100 text-emerald-800"
@@ -407,8 +449,8 @@ export function OverviewView() {
         </div>
       </div>
 
-      {/* Recent Event Orders Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Recent Event Orders (Desktop Table + Mobile Cards) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900">Live Catering Event Pipeline</h2>
@@ -416,8 +458,9 @@ export function OverviewView() {
               End-to-end tracking of Plates, Crew, Transport, Vessels & Order Status
             </p>
           </div>
-          {roleConfig.canViewRevenue && (
+          {canSeeFinancials && (
             <button
+              type="button"
               onClick={() => setActiveSection("sales")}
               className="text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline"
             >
@@ -426,7 +469,38 @@ export function OverviewView() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="space-y-3 md:hidden">
+          {orders.map((ord) => (
+            <div
+              key={ord.id}
+              className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-teal-700">{ord.orderNumber}</span>
+                <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700">
+                  {ord.status}
+                </span>
+              </div>
+              <div className="font-bold text-slate-900">{ord.clientName}</div>
+              <div className="text-[11px] text-slate-500">
+                {ord.eventDate} • {ord.venueName}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
+                <span className="text-slate-700">
+                  <strong>{ord.totalPlates}</strong> pl • {ord.totalPeopleInvolved} crew •{" "}
+                  {ord.vehicleIds.length} vans
+                </span>
+                {canSeeFinancials && (
+                  <span className="font-bold text-emerald-700">{formatINR(ord.grandTotal)}</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table (>= md) */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
@@ -435,7 +509,7 @@ export function OverviewView() {
                 <th className="pb-3 font-semibold">Menu Tier</th>
                 <th className="pb-3 font-semibold">Plates</th>
                 <th className="pb-3 font-semibold">People & Fleet</th>
-                {roleConfig.canViewRevenue && <th className="pb-3 font-semibold">Total Value</th>}
+                {canSeeFinancials && <th className="pb-3 font-semibold">Total Value</th>}
                 <th className="pb-3 font-semibold">Status</th>
               </tr>
             </thead>
@@ -458,7 +532,7 @@ export function OverviewView() {
                   <td className="py-3 text-slate-600">
                     {ord.totalPeopleInvolved} crew • {ord.vehicleIds.length} vans
                   </td>
-                  {roleConfig.canViewRevenue && (
+                  {canSeeFinancials && (
                     <td className="py-3 font-bold text-emerald-700">{formatINR(ord.grandTotal)}</td>
                   )}
                   <td className="py-3">

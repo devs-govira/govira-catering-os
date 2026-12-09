@@ -27,7 +27,7 @@ import { TopBar } from "@/components/TopBar";
 import { CateringProvider, useCatering } from "@/context/CateringContext";
 
 function ActiveWorkspace() {
-  const { activeSection } = useCatering();
+  const { activeSection, lastConfirmedOrder } = useCatering();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const renderSection = () => {
@@ -70,17 +70,23 @@ function ActiveWorkspace() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+    <>
+      <div
+        className={`flex min-h-screen bg-slate-50 text-slate-900 ${
+          lastConfirmedOrder ? "no-print" : ""
+        }`}
+      >
+        <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onOpenMobileMenu={() => setMobileOpen(true)} />
-        <main className="flex-1 p-4 lg:p-6">{renderSection()}</main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar onOpenMobileMenu={() => setMobileOpen(true)} />
+          <main className="flex-1 p-3 sm:p-4 lg:p-6">{renderSection()}</main>
+        </div>
       </div>
 
       <CartDrawer />
       <CheckoutModal />
-    </div>
+    </>
   );
 }
 

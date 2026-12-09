@@ -1,4 +1,4 @@
-import {
+import type {
   CashSettlement,
   CateringOrder,
   DishItem,
@@ -11,7 +11,7 @@ import {
   Supplier,
   TransportVehicle,
   VesselInventoryItem,
-} from "@/types/catering";
+} from "../types/catering";
 
 export const CUSTOM_DISH_CATALOG: DishItem[] = [
   // Starters
@@ -74,7 +74,6 @@ export const INITIAL_MENU_PACKAGES: MenuPackage[] = [
     ],
     prepLeadHours: 4,
     marginPercent: 34,
-    accentColor: "from-slate-600/30 to-slate-800/40",
   },
   {
     id: "pkg-basic-classic",
@@ -96,7 +95,6 @@ export const INITIAL_MENU_PACKAGES: MenuPackage[] = [
     ],
     prepLeadHours: 5,
     marginPercent: 36,
-    accentColor: "from-slate-600/30 to-slate-800/40",
   },
   {
     id: "pkg-starter-south",
@@ -120,7 +118,6 @@ export const INITIAL_MENU_PACKAGES: MenuPackage[] = [
     ],
     prepLeadHours: 6,
     marginPercent: 39,
-    accentColor: "from-sky-500/20 to-slate-900/60",
   },
   {
     id: "pkg-starter-coastal",
@@ -142,7 +139,6 @@ export const INITIAL_MENU_PACKAGES: MenuPackage[] = [
     ],
     prepLeadHours: 7,
     marginPercent: 41,
-    accentColor: "from-sky-500/20 to-slate-900/60",
   },
   {
     id: "pkg-premium-royal",
@@ -166,7 +162,6 @@ export const INITIAL_MENU_PACKAGES: MenuPackage[] = [
     ],
     prepLeadHours: 12,
     marginPercent: 45,
-    accentColor: "from-teal-500/25 to-emerald-950/60",
   },
   {
     id: "pkg-premium-sattvic",
@@ -188,7 +183,6 @@ export const INITIAL_MENU_PACKAGES: MenuPackage[] = [
     ],
     prepLeadHours: 10,
     marginPercent: 44,
-    accentColor: "from-teal-500/25 to-emerald-950/60",
   },
 ];
 

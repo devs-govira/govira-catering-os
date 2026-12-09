@@ -25,7 +25,14 @@ export type DietaryType = "Veg" | "Non-Veg" | "Veg & Non-Veg" | "Jain Friendly";
 export interface DishItem {
   id: string;
   name: string;
-  category: "Starter" | "Main Course" | "Biryani & Rice" | "Breads" | "Dessert" | "Live Counter" | "Beverage";
+  category:
+    | "Starter"
+    | "Main Course"
+    | "Biryani & Rice"
+    | "Breads"
+    | "Dessert"
+    | "Live Counter"
+    | "Beverage";
   pricePerPlate: number;
   isVeg: boolean;
   prepMinutes: number;
@@ -45,19 +52,23 @@ export interface MenuPackage {
   items: string[];
   prepLeadHours: number;
   marginPercent: number; // Visible only to Super Admin
-  accentColor: string;
 }
 
 export interface VesselInventoryItem {
   id: string;
   name: string;
-  category: "Cooking Vessel" | "Serving Chafing" | "Plates & Cutlery" | "Raw Ingredient" | "Beverage Dispenser";
+  category:
+    | "Cooking Vessel"
+    | "Serving Chafing"
+    | "Plates & Cutlery"
+    | "Raw Ingredient"
+    | "Beverage Dispenser";
   unit: string;
   totalStock: number;
   inUseAtEvents: number;
   damagedOrRepair: number;
   reorderPoint: number;
-  unitCost: number; // Purchase cost (restricted for Sub-Admin 2)
+  unitCost: number; // Purchase cost (restricted for Sub-Admins)
   rentalRatePerEvent: number;
   kitchenLocation: string;
 }
@@ -72,7 +83,14 @@ export interface StaffRoleAssignment {
 export interface StaffMember {
   id: string;
   name: string;
-  role: "Head Chef" | "Sous Chef" | "Buffet Server" | "Live Counter Chef" | "Event Captain" | "Cleaner & Utility" | "Fleet Driver";
+  role:
+    | "Head Chef"
+    | "Sous Chef"
+    | "Buffet Server"
+    | "Live Counter Chef"
+    | "Event Captain"
+    | "Cleaner & Utility"
+    | "Fleet Driver";
   kitchenBranch: string;
   phone: string;
   status: "Available" | "On Event Duty" | "Off Shift";
@@ -86,7 +104,11 @@ export interface TransportVehicle {
   id: string;
   name: string;
   vehicleNumber: string;
-  type: "Insulated Food Van" | "Refrigerated Truck" | "Vessel & Staff Tempo" | "VIP Executive Van";
+  type:
+    | "Insulated Food Van"
+    | "Refrigerated Truck"
+    | "Vessel & Staff Tempo"
+    | "VIP Executive Van";
   plateCapacity: number;
   baseFee: number;
   perKmRate: number;
@@ -121,7 +143,12 @@ export interface CateringOrder {
   createdAt: string;
   eventDate: string;
   mealSlot: "Breakfast" | "Lunch" | "High Tea" | "Dinner";
-  eventType: "Wedding & Reception" | "Corporate Gala" | "Birthday & Private" | "Housewarming" | "Festival Feast";
+  eventType:
+    | "Wedding & Reception"
+    | "Corporate Gala"
+    | "Birthday & Private"
+    | "Housewarming"
+    | "Festival Feast";
   clientName: string;
   clientPhone: string;
   venueName: string;
@@ -165,7 +192,13 @@ export interface KitchenBranch {
 export interface ServiceCounter {
   id: string;
   name: string;
-  stationType: "Live Chaat" | "Tandoor & Kebabs" | "Royal Biryani Handi" | "South Indian Tiffin" | "Mocktail & Beverage" | "Artisan Desserts";
+  stationType:
+    | "Live Chaat"
+    | "Tandoor & Kebabs"
+    | "Royal Biryani Handi"
+    | "South Indian Tiffin"
+    | "Mocktail & Beverage"
+    | "Artisan Desserts";
   staffRequired: number;
   setupFee: number;
   vesselsNeeded: string;
@@ -177,7 +210,12 @@ export interface PurchaseOrder {
   id: string;
   poNumber: string;
   supplierName: string;
-  category: "Groceries & Spices" | "Fresh Produce & Meat" | "Dairy & Sweets" | "Vessels & Crockery" | "Packaging & Disposables";
+  category:
+    | "Groceries & Spices"
+    | "Fresh Produce & Meat"
+    | "Dairy & Sweets"
+    | "Vessels & Crockery"
+    | "Packaging & Disposables";
   itemsSummary: string;
   date: string;
   amount: number;

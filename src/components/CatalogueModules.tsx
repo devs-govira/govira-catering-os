@@ -14,6 +14,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import { useCatering } from "@/context/CateringContext";
 import { formatINR, ROLE_CONFIGS } from "@/lib/rbac";
@@ -38,9 +39,11 @@ export function MenusView() {
     setActiveSection,
   } = useCatering();
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<MenuPackage | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<MenuPackage | null>(null);
   const [form, setForm] = useState({
     name: "",
     tier: "Starter" as MenuTier,
@@ -96,10 +99,10 @@ export function MenusView() {
         tier: form.tier,
         tagline: form.tagline,
         dietary: form.dietary,
-        pricePerPlate: form.pricePerPlate,
+        pricePerPlate: roleConfig.canEditPricing ? form.pricePerPlate : editing.pricePerPlate,
         minPlates: form.minPlates,
         items,
-        marginPercent: form.marginPercent,
+        marginPercent: roleConfig.canEditPricing ? form.marginPercent : editing.marginPercent,
       });
     } else {
       addCustomMenuPackage({
@@ -108,14 +111,13 @@ export function MenusView() {
         tier: form.tier,
         tagline: form.tagline,
         dietary: form.dietary,
-        pricePerPlate: form.pricePerPlate,
+        pricePerPlate: roleConfig.canEditPricing ? form.pricePerPlate : 450,
         minPlates: form.minPlates,
         rating: 4.8,
         ordersCount: 0,
         items,
         prepLeadHours: 6,
-        marginPercent: form.marginPercent,
-        accentColor: "",
+        marginPercent: roleConfig.canEditPricing ? form.marginPercent : 38,
       });
     }
     setModalOpen(false);
@@ -134,12 +136,14 @@ export function MenusView() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={openCreate}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
           >
             <Plus className="h-3.5 w-3.5" /> Create Package
           </button>
           <button
+            type="button"
             onClick={() => setActiveSection("order-builder")}
             className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
@@ -148,7 +152,59 @@ export function MenusView() {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/* Mobile Cards (< md) */}
+      <div className="space-y-3 md:hidden">
+        {menus.map((m) => (
+          <div key={m.id} className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">
+                  {m.tier} • {m.dietary}
+                </span>
+                <div className="mt-1.5 text-sm font-bold text-slate-900">{m.name}</div>
+              </div>
+              {canSeeFinancials && (
+                <div className="text-right font-bold text-teal-700">
+                  {formatINR(m.pricePerPlate)}
+                  <div className="text-[10px] font-normal text-slate-500">/ plate</div>
+                </div>
+              )}
+            </div>
+            <div className="text-[11px] text-slate-500">{m.items.slice(0, 4).join(" • ")}</div>
+            <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
+              <span className="text-slate-600">Min {m.minPlates} plates</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => addPackageToCart(m, m.minPlates)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[11px] font-bold text-slate-950"
+                >
+                  <ShoppingCart className="h-3.5 w-3.5" /> Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEdit(m)}
+                  aria-label={`Edit ${m.name}`}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(m)}
+                  aria-label={`Delete ${m.name}`}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table (>= md) */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
@@ -156,7 +212,7 @@ export function MenusView() {
               <th className="p-4 font-semibold">Tier</th>
               <th className="p-4 font-semibold">Dietary</th>
               <th className="p-4 font-semibold">Min Plates</th>
-              {roleConfig.canViewRevenue && <th className="p-4 font-semibold">Rate / Plate</th>}
+              {canSeeFinancials && <th className="p-4 font-semibold">Rate / Plate</th>}
               {roleConfig.canViewProfitMargins && <th className="p-4 font-semibold">Est. Margin</th>}
               <th className="p-4 font-semibold">Actions</th>
             </tr>
@@ -177,7 +233,7 @@ export function MenusView() {
                 </td>
                 <td className="p-4 text-slate-700">{m.dietary}</td>
                 <td className="p-4 font-semibold text-slate-900">{m.minPlates}</td>
-                {roleConfig.canViewRevenue && (
+                {canSeeFinancials && (
                   <td className="p-4 font-bold text-teal-700">{formatINR(m.pricePerPlate)}</td>
                 )}
                 {roleConfig.canViewProfitMargins && (
@@ -186,6 +242,7 @@ export function MenusView() {
                 <td className="p-4">
                   <div className="flex items-center gap-1.5">
                     <button
+                      type="button"
                       onClick={() => addPackageToCart(m, m.minPlates)}
                       className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[11px] font-bold text-slate-950 hover:bg-amber-500"
                     >
@@ -193,16 +250,18 @@ export function MenusView() {
                       Add
                     </button>
                     <button
+                      type="button"
                       onClick={() => openEdit(m)}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
-                      title="Edit package"
+                      aria-label={`Edit ${m.name}`}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => deleteMenuPackage(m.id)}
+                      type="button"
+                      onClick={() => setPendingDelete(m)}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      title="Delete package"
+                      aria-label={`Delete ${m.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -218,7 +277,7 @@ export function MenusView() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? "Edit Menu Package" : "Create Menu Package"}
-        subtitle="Set package tier, dietary category, rate per plate & dish list"
+        subtitle="Set package tier, dietary category, min plates & dish list"
       >
         <form onSubmit={handleSave} className="grid gap-4 text-xs sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -233,6 +292,7 @@ export function MenusView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Tier</label>
             <select
+              aria-label="Menu tier"
               value={form.tier}
               onChange={(e) => setForm({ ...form, tier: e.target.value as MenuTier })}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
@@ -246,6 +306,7 @@ export function MenusView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Dietary</label>
             <select
+              aria-label="Dietary preference"
               value={form.dietary}
               onChange={(e) => setForm({ ...form, dietary: e.target.value as DietaryType })}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
@@ -256,16 +317,18 @@ export function MenusView() {
               <option>Jain Friendly</option>
             </select>
           </div>
-          <div>
-            <label className="mb-1 block font-semibold text-slate-700">Price / Plate (₹)</label>
-            <input
-              type="number"
-              min={50}
-              value={form.pricePerPlate}
-              onChange={(e) => setForm({ ...form, pricePerPlate: Number(e.target.value) || 50 })}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-          </div>
+          {roleConfig.canEditPricing && canSeeFinancials && (
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">Price / Plate (₹)</label>
+              <input
+                type="number"
+                min={50}
+                value={form.pricePerPlate}
+                onChange={(e) => setForm({ ...form, pricePerPlate: Number(e.target.value) || 50 })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Suggested Min Plates</label>
             <input
@@ -295,7 +358,7 @@ export function MenusView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          {roleConfig.canViewProfitMargins && (
+          {roleConfig.canEditPricing && roleConfig.canViewProfitMargins && (
             <div>
               <label className="mb-1 block font-semibold text-slate-700">Margin (%)</label>
               <input
@@ -308,7 +371,7 @@ export function MenusView() {
               />
             </div>
           )}
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -325,6 +388,17 @@ export function MenusView() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Menu Package"
+        itemName={pendingDelete?.name || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteMenuPackage(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
@@ -339,9 +413,12 @@ export function InventoryView() {
     adjustVesselStock,
   } = useCatering();
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
+
   const [catFilter, setCatFilter] = useState<string>("All");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<VesselInventoryItem | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<VesselInventoryItem | null>(null);
   const [form, setForm] = useState<Omit<VesselInventoryItem, "id">>({
     name: "",
     category: "Cooking Vessel",
@@ -404,9 +481,21 @@ export function InventoryView() {
     e.preventDefault();
     if (!form.name.trim()) return;
     if (editing) {
-      updateVesselItem({ ...form, id: editing.id });
+      updateVesselItem({
+        ...form,
+        id: editing.id,
+        unitCost: roleConfig.canEditPricing ? form.unitCost : editing.unitCost,
+        rentalRatePerEvent: roleConfig.canEditPricing
+          ? form.rentalRatePerEvent
+          : editing.rentalRatePerEvent,
+      });
     } else {
-      addVesselItem({ ...form, id: `v-${Date.now()}` });
+      addVesselItem({
+        ...form,
+        id: `v-${Date.now()}`,
+        unitCost: roleConfig.canEditPricing ? form.unitCost : 2500,
+        rentalRatePerEvent: roleConfig.canEditPricing ? form.rentalRatePerEvent : 200,
+      });
     }
     setModalOpen(false);
   };
@@ -423,6 +512,7 @@ export function InventoryView() {
           </p>
         </div>
         <button
+          type="button"
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
         >
@@ -433,6 +523,7 @@ export function InventoryView() {
       <div className="flex flex-wrap gap-1.5">
         {categories.map((c) => (
           <button
+            type="button"
             key={c}
             onClick={() => setCatFilter(c)}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
@@ -446,7 +537,78 @@ export function InventoryView() {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/* Mobile Cards (< md) */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((v) => {
+          const avail = Math.max(0, v.totalStock - v.inUseAtEvents - v.damagedOrRepair);
+          const low = avail <= v.reorderPoint;
+          return (
+            <div key={v.id} className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-bold text-slate-900">{v.name}</div>
+                  <div className="text-[11px] text-slate-500">
+                    {v.category} • {v.kitchenLocation}
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    low ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  {low && <AlertTriangle className="h-3 w-3" />}
+                  {avail} avail
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                <span className="text-slate-600">
+                  Total: <strong>{v.totalStock}</strong> • Events: <strong>{v.inUseAtEvents}</strong>
+                  {canSeeFinancials && v.rentalRatePerEvent > 0
+                    ? ` • ${formatINR(v.rentalRatePerEvent)}/unit`
+                    : ""}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => adjustVesselStock(v.id, -1)}
+                    aria-label={`Decrease stock for ${v.name}`}
+                    className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-700"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => adjustVesselStock(v.id, 1)}
+                    aria-label={`Increase stock for ${v.name}`}
+                    className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(v)}
+                    aria-label={`Edit ${v.name}`}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(v)}
+                    aria-label={`Delete ${v.name}`}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table (>= md) */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
@@ -455,7 +617,7 @@ export function InventoryView() {
               <th className="p-4 font-semibold">Total Stock</th>
               <th className="p-4 font-semibold">At Events</th>
               <th className="p-4 font-semibold">Available Ready</th>
-              {roleConfig.canViewRevenue && <th className="p-4 font-semibold">Rental / Unit</th>}
+              {canSeeFinancials && <th className="p-4 font-semibold">Rental / Unit</th>}
               <th className="p-4 font-semibold">Actions</th>
             </tr>
           </thead>
@@ -480,16 +642,14 @@ export function InventoryView() {
                   <td className="p-4">
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${
-                        low
-                          ? "bg-rose-100 text-rose-700"
-                          : "bg-emerald-100 text-emerald-700"
+                        low ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"
                       }`}
                     >
                       {low && <AlertTriangle className="h-3 w-3" />}
                       {avail} {v.unit}
                     </span>
                   </td>
-                  {roleConfig.canViewRevenue && (
+                  {canSeeFinancials && (
                     <td className="p-4 font-bold text-teal-700">
                       {v.rentalRatePerEvent > 0 ? formatINR(v.rentalRatePerEvent) : "Consumable"}
                     </td>
@@ -497,30 +657,34 @@ export function InventoryView() {
                   <td className="p-4">
                     <div className="flex items-center gap-1">
                       <button
+                        type="button"
                         onClick={() => adjustVesselStock(v.id, -1)}
                         className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-700 hover:bg-slate-200"
-                        title="Decrease stock by 1"
+                        aria-label={`Decrease stock for ${v.name}`}
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => adjustVesselStock(v.id, 1)}
                         className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-700 hover:bg-slate-200"
-                        title="Increase stock by 1"
+                        aria-label={`Increase stock for ${v.name}`}
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => openEdit(v)}
                         className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
-                        title="Edit item"
+                        aria-label={`Edit ${v.name}`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={() => deleteVesselItem(v.id)}
+                        type="button"
+                        onClick={() => setPendingDelete(v)}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="Delete item"
+                        aria-label={`Delete ${v.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -537,7 +701,7 @@ export function InventoryView() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? "Edit Vessel / Stock Item" : "Add Vessel / Stock Item"}
-        subtitle="Manage stock quantities, hub location & event rental rate"
+        subtitle="Manage stock quantities and hub location"
       >
         <form onSubmit={handleSave} className="grid gap-4 text-xs sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -552,6 +716,7 @@ export function InventoryView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Category</label>
             <select
+              aria-label="Vessel or stock category"
               value={form.category}
               onChange={(e) =>
                 setForm({ ...form, category: e.target.value as VesselInventoryItem["category"] })
@@ -604,18 +769,36 @@ export function InventoryView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div>
-            <label className="mb-1 block font-semibold text-slate-700">Rental Rate / Event (₹)</label>
-            <input
-              type="number"
-              min={0}
-              value={form.rentalRatePerEvent}
-              onChange={(e) =>
-                setForm({ ...form, rentalRatePerEvent: Number(e.target.value) || 0 })
-              }
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-          </div>
+          {roleConfig.canEditPricing && canSeeFinancials && (
+            <>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Purchase Unit Cost (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={form.unitCost}
+                  onChange={(e) => setForm({ ...form, unitCost: Number(e.target.value) || 0 })}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Rental Rate / Event (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={form.rentalRatePerEvent}
+                  onChange={(e) =>
+                    setForm({ ...form, rentalRatePerEvent: Number(e.target.value) || 0 })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                />
+              </div>
+            </>
+          )}
           <div className="sm:col-span-2">
             <label className="mb-1 block font-semibold text-slate-700">Kitchen Hub</label>
             <input
@@ -624,7 +807,7 @@ export function InventoryView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -641,6 +824,17 @@ export function InventoryView() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Inventory Item"
+        itemName={pendingDelete?.name || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteVesselItem(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
@@ -655,9 +849,11 @@ export function PurchasesView() {
     deletePurchaseOrder,
   } = useCatering();
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<PurchaseOrder | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PurchaseOrder | null>(null);
   const [form, setForm] = useState<Omit<PurchaseOrder, "id">>({
     poNumber: `PO-2026-${885 + purchases.length}`,
     supplierName: "Coastal Agro & Basmati Traders",
@@ -700,9 +896,17 @@ export function PurchasesView() {
     e.preventDefault();
     if (!form.itemsSummary.trim()) return;
     if (editing) {
-      updatePurchaseOrder({ ...form, id: editing.id });
+      updatePurchaseOrder({
+        ...form,
+        id: editing.id,
+        amount: roleConfig.canEditPricing ? form.amount : editing.amount,
+      });
     } else {
-      addPurchaseOrder({ ...form, id: `po-${Date.now()}` });
+      addPurchaseOrder({
+        ...form,
+        id: `po-${Date.now()}`,
+        amount: roleConfig.canEditPricing ? form.amount : 0,
+      });
     }
     setModalOpen(false);
   };
@@ -719,6 +923,7 @@ export function PurchasesView() {
           </p>
         </div>
         <button
+          type="button"
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
         >
@@ -726,7 +931,63 @@ export function PurchasesView() {
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/* Mobile Cards (< md) */}
+      <div className="space-y-3 md:hidden">
+        {purchases.map((po) => (
+          <div key={po.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-teal-700">{po.poNumber}</span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  po.status === "Received"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {po.status}
+              </span>
+            </div>
+            <div className="font-bold text-slate-900">{po.supplierName}</div>
+            <div className="text-[11px] text-slate-500">{po.itemsSummary}</div>
+            <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+              <span className="text-slate-600">
+                {po.date}
+                {canSeeFinancials ? ` • ${formatINR(po.amount)}` : ""}
+              </span>
+              <div className="flex items-center gap-1">
+                {po.status === "Pending Approval" && roleConfig.canApprovePurchases && (
+                  <button
+                    type="button"
+                    onClick={() => approvePurchaseOrder(po.id)}
+                    className="rounded-lg bg-teal-600 px-2 py-1 text-[11px] font-bold text-white"
+                  >
+                    Approve
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openEdit(po)}
+                  aria-label={`Edit purchase order ${po.poNumber}`}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(po)}
+                  aria-label={`Delete purchase order ${po.poNumber}`}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table (>= md) */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
@@ -734,7 +995,7 @@ export function PurchasesView() {
               <th className="p-4 font-semibold">Supplier & Items</th>
               <th className="p-4 font-semibold">Category</th>
               <th className="p-4 font-semibold">Date</th>
-              {roleConfig.canViewRevenue && <th className="p-4 font-semibold">PO Value</th>}
+              {canSeeFinancials && <th className="p-4 font-semibold">PO Value</th>}
               <th className="p-4 font-semibold">Status & Actions</th>
             </tr>
           </thead>
@@ -748,13 +1009,14 @@ export function PurchasesView() {
                 </td>
                 <td className="p-4 text-slate-700">{po.category}</td>
                 <td className="p-4 text-slate-500">{po.date}</td>
-                {roleConfig.canViewRevenue && (
+                {canSeeFinancials && (
                   <td className="p-4 font-bold text-slate-900">{formatINR(po.amount)}</td>
                 )}
                 <td className="p-4">
                   <div className="flex items-center gap-1.5">
                     {po.status === "Pending Approval" && roleConfig.canApprovePurchases ? (
                       <button
+                        type="button"
                         onClick={() => approvePurchaseOrder(po.id)}
                         className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-teal-700"
                       >
@@ -772,13 +1034,17 @@ export function PurchasesView() {
                       </span>
                     )}
                     <button
+                      type="button"
                       onClick={() => openEdit(po)}
+                      aria-label={`Edit purchase order ${po.poNumber}`}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => deletePurchaseOrder(po.id)}
+                      type="button"
+                      onClick={() => setPendingDelete(po)}
+                      aria-label={`Delete purchase order ${po.poNumber}`}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -818,6 +1084,7 @@ export function PurchasesView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Category</label>
             <select
+              aria-label="Purchase category"
               value={form.category}
               onChange={(e) =>
                 setForm({ ...form, category: e.target.value as PurchaseOrder["category"] })
@@ -831,16 +1098,18 @@ export function PurchasesView() {
               <option>Packaging & Disposables</option>
             </select>
           </div>
-          <div>
-            <label className="mb-1 block font-semibold text-slate-700">PO Value (₹)</label>
-            <input
-              type="number"
-              min={0}
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: Number(e.target.value) || 0 })}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-          </div>
+          {roleConfig.canEditPricing && canSeeFinancials && (
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">PO Value (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: Number(e.target.value) || 0 })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
+          )}
           <div className="sm:col-span-2">
             <label className="mb-1 block font-semibold text-slate-700">Items Summary</label>
             <textarea
@@ -851,7 +1120,7 @@ export function PurchasesView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -859,15 +1128,23 @@ export function PurchasesView() {
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white"
-            >
+            <button type="submit" className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white">
               {editing ? "Save PO" : "Create PO"}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Purchase Order"
+        itemName={pendingDelete?.poNumber || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deletePurchaseOrder(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
@@ -875,9 +1152,11 @@ export function PurchasesView() {
 export function SuppliersView() {
   const { activeRole, suppliers, addSupplier, updateSupplier, deleteSupplier } = useCatering();
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Supplier | null>(null);
   const [form, setForm] = useState<Omit<Supplier, "id">>({
     name: "",
     specialty: "",
@@ -926,9 +1205,17 @@ export function SuppliersView() {
     e.preventDefault();
     if (!form.name.trim()) return;
     if (editing) {
-      updateSupplier({ ...form, id: editing.id });
+      updateSupplier({
+        ...form,
+        id: editing.id,
+        monthlySpend: roleConfig.canEditPricing ? form.monthlySpend : editing.monthlySpend,
+      });
     } else {
-      addSupplier({ ...form, id: `sup-${Date.now()}` });
+      addSupplier({
+        ...form,
+        id: `sup-${Date.now()}`,
+        monthlySpend: roleConfig.canEditPricing ? form.monthlySpend : 0,
+      });
     }
     setModalOpen(false);
   };
@@ -937,12 +1224,15 @@ export function SuppliersView() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Verified Catering Suppliers & Vendors</h2>
+          <h2 className="text-base font-bold text-slate-900">
+            Verified Catering Suppliers & Vendors
+          </h2>
           <p className="text-xs text-slate-500">
             Direct farm, meat, dairy, spice & stainless/copper equipment partners
           </p>
         </div>
         <button
+          type="button"
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
         >
@@ -966,13 +1256,17 @@ export function SuppliersView() {
                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {s.rating}
                 </span>
                 <button
+                  type="button"
                   onClick={() => openEdit(s)}
+                  aria-label={`Edit supplier ${s.name}`}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  onClick={() => deleteSupplier(s.id)}
+                  type="button"
+                  onClick={() => setPendingDelete(s)}
+                  aria-label={`Delete supplier ${s.name}`}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -980,7 +1274,7 @@ export function SuppliersView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">
               <div>
                 <span className="text-slate-500">Contact: </span>
                 <span className="font-semibold text-slate-900">{s.contactPerson}</span>
@@ -992,7 +1286,7 @@ export function SuppliersView() {
                 <span className="text-slate-500">Lead Time: </span>
                 <span className="font-bold text-teal-700">{s.leadTimeHours} hrs</span>
               </div>
-              {roleConfig.canViewRevenue && (
+              {canSeeFinancials && (
                 <div>
                   <span className="text-slate-500">Monthly Spend: </span>
                   <span className="font-bold text-slate-900">{formatINR(s.monthlySpend)}</span>
@@ -1055,17 +1349,19 @@ export function SuppliersView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div>
-            <label className="mb-1 block font-semibold text-slate-700">Monthly Spend (₹)</label>
-            <input
-              type="number"
-              min={0}
-              value={form.monthlySpend}
-              onChange={(e) => setForm({ ...form, monthlySpend: Number(e.target.value) || 0 })}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-          </div>
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          {roleConfig.canEditPricing && canSeeFinancials && (
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">Monthly Spend (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={form.monthlySpend}
+                onChange={(e) => setForm({ ...form, monthlySpend: Number(e.target.value) || 0 })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -1073,15 +1369,23 @@ export function SuppliersView() {
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white"
-            >
+            <button type="submit" className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white">
               {editing ? "Save Supplier" : "Add Supplier"}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Supplier"
+        itemName={pendingDelete?.name || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteSupplier(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
@@ -1097,6 +1401,7 @@ export function TransfersView() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StockTransfer | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<StockTransfer | null>(null);
   const [form, setForm] = useState<Omit<StockTransfer, "id">>({
     transferCode: `TRF-2026-${311 + transfers.length}`,
     fromLocation: "MVP Central Mega Kitchen",
@@ -1177,6 +1482,7 @@ export function TransfersView() {
           </p>
         </div>
         <button
+          type="button"
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
         >
@@ -1224,6 +1530,7 @@ export function TransfersView() {
 
                 {next && (
                   <button
+                    type="button"
                     onClick={() => updateTransferStatus(tr.id, next)}
                     className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700 hover:bg-teal-100"
                   >
@@ -1232,13 +1539,17 @@ export function TransfersView() {
                 )}
 
                 <button
+                  type="button"
                   onClick={() => openEdit(tr)}
+                  aria-label={`Edit transfer ${tr.transferCode}`}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  onClick={() => deleteStockTransfer(tr.id)}
+                  type="button"
+                  onClick={() => setPendingDelete(tr)}
+                  aria-label={`Delete transfer ${tr.transferCode}`}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1313,6 +1624,7 @@ export function TransfersView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Status</label>
             <select
+              aria-label="Stock transfer status"
               value={form.status}
               onChange={(e) =>
                 setForm({ ...form, status: e.target.value as StockTransfer["status"] })
@@ -1325,7 +1637,7 @@ export function TransfersView() {
               <option>Reconciled</option>
             </select>
           </div>
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -1333,15 +1645,23 @@ export function TransfersView() {
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white"
-            >
+            <button type="submit" className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white">
               {editing ? "Save Transfer" : "Create Transfer"}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Stock Transfer"
+        itemName={pendingDelete?.transferCode || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteStockTransfer(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

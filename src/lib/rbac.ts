@@ -1,4 +1,4 @@
-import { NavSectionId, UserRole } from "@/types/catering";
+import type { NavSectionId, UserRole } from "../types/catering";
 
 export interface RoleConfig {
   id: UserRole;
@@ -114,7 +114,6 @@ export interface NavGroup {
     id: NavSectionId;
     label: string;
     badge?: string;
-    superAdminOnly?: boolean;
   }[];
 }
 
@@ -141,8 +140,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "BILLING & ACCOUNTABILITY",
     items: [
-      { id: "sales", label: "Orders & Revenue", superAdminOnly: true },
-      { id: "cash", label: "Cash Management", superAdminOnly: true },
+      { id: "sales", label: "Orders & Revenue" },
+      { id: "cash", label: "Cash Management" },
       { id: "transport", label: "Transport & Shifts" },
       { id: "staff", label: "Staff & Crew" },
     ],
@@ -151,11 +150,15 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "INSIGHTS & ADMIN",
     items: [
       { id: "reports", label: "Reports & Analytics" },
-      { id: "intelligence", label: "Owner Intelligence", superAdminOnly: true },
-      { id: "settings", label: "Settings", superAdminOnly: true },
+      { id: "intelligence", label: "Owner Intelligence" },
+      { id: "settings", label: "Settings" },
     ],
   },
 ];
+
+export function isValidUserRole(value: unknown): value is UserRole {
+  return value === "super_admin" || value === "sub_admin_1" || value === "sub_admin_2";
+}
 
 export function formatINR(amount: number): string {
   return new Intl.NumberFormat("en-IN", {

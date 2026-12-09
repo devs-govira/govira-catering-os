@@ -16,7 +16,11 @@ import {
   INITIAL_VEHICLES,
   INITIAL_VESSELS_INVENTORY,
 } from "@/data/cateringData";
-import { ROLE_CONFIGS } from "@/lib/rbac";
+import {
+  removeVehicleFromLogistics,
+  removeVesselFromLogistics,
+} from "@/lib/cateringMath";
+import { isValidUserRole, ROLE_CONFIGS } from "@/lib/rbac";
 import {
   CartLogisticsConfig,
   CartPackageItem,
@@ -160,13 +164,14 @@ interface CateringContextValue {
   setIsCheckoutOpen: (open: boolean) => void;
   lastConfirmedOrder: CateringOrder | null;
   setLastConfirmedOrder: (order: CateringOrder | null) => void;
-  placeOrder: (input: CheckoutInput) => CateringOrder;
+  placeOrder: (input: CheckoutInput) => CateringOrder | null;
   resetDemoData: () => void;
 }
 
 const CateringContext = createContext<CateringContextValue | null>(null);
 
 const STORAGE_KEY = "govira-catering-os-state-v2";
+const ROLE_STORAGE_KEY = "govira-catering-os-demo-role-v1";
 
 export function CateringProvider({ children }: { children: React.ReactNode }) {
   const [activeRole, setActiveRoleState] = useState<UserRole>("super_admin");
@@ -212,6 +217,11 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
+      const savedRole = localStorage.getItem(ROLE_STORAGE_KEY);
+      if (isValidUserRole(savedRole)) {
+        setActiveRoleState(savedRole);
+      }
+
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -231,10 +241,19 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
         if (parsed.logistics) setLogistics(parsed.logistics);
       }
     } catch {
-      // Ignore corrupt storage
+      // Fall back cleanly to initial state if storage is malformed
     }
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(ROLE_STORAGE_KEY, activeRole);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [hydrated, activeRole]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -280,8 +299,9 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   const setActiveRole = (role: UserRole) => {
-    setActiveRoleState(role);
-    const allowed = ROLE_CONFIGS[role].allowedSections;
+    const safeRole: UserRole = isValidUserRole(role) ? role : "super_admin";
+    setActiveRoleState(safeRole);
+    const allowed = ROLE_CONFIGS[safeRole].allowedSections;
     if (!allowed.includes(activeSection)) {
       setActiveSectionState("overview");
     }
@@ -312,10 +332,10 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       if (!veh) return sum;
       return sum + veh.baseFee + veh.perKmRate * logistics.estimatedDistanceKm;
     }, 0);
-    const vesselRentalCost = logistics.selectedVessels.reduce(
-      (sum, v) => sum + v.quantity * v.rentalRate,
-      0
-    );
+    const vesselRentalCost = logistics.selectedVessels.reduce((sum, v) => {
+      const exists = vessels.some((inv) => inv.id === v.vesselId);
+      return exists ? sum + v.quantity * v.rentalRate : sum;
+    }, 0);
     const taxable = menuSubtotal + crewCost + transportCost + vesselRentalCost;
     const gstAmount = Math.round(taxable * 0.05);
     const grandTotal = taxable + gstAmount;
@@ -327,21 +347,23 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       gstAmount,
       grandTotal,
     };
-  }, [cartPackages, logistics, vehicles]);
+  }, [cartPackages, logistics, vehicles, vessels]);
 
   const autoScaleLogistics = (platesOverride?: number) => {
     const plates = platesOverride ?? (totalCartPlates || 100);
     const rec = computeRecommendedLogistics(plates);
+    const validVehicleIds = rec.vehicleIds.filter((vid) => vehicles.some((v) => v.id === vid));
+    const validVessels = rec.vessels.filter((rv) => vessels.some((v) => v.id === rv.vesselId));
     setLogistics((prev) => ({
       ...prev,
       crew: rec.crew,
-      selectedVehicleIds: rec.vehicleIds,
-      selectedVessels: rec.vessels,
+      selectedVehicleIds: validVehicleIds,
+      selectedVessels: validVessels,
     }));
   };
 
   const addPackageToCart = (pkg: MenuPackage, plates?: number, customNotes?: string) => {
-    const qty = Math.max(1, plates ?? pkg.minPlates);
+    const qty = Math.max(1, Math.round(plates ?? pkg.minPlates));
     setCartPackages((prev) => {
       const existing = prev.find((i) => i.packageId === pkg.id && !customNotes);
       let next: CartPackageItem[];
@@ -367,18 +389,19 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       }
       const nextTotalPlates = next.reduce((s, x) => s + x.plates, 0);
       const rec = computeRecommendedLogistics(nextTotalPlates);
+      const validVehicleIds = rec.vehicleIds.filter((vid) => vehicles.some((v) => v.id === vid));
+      const validVessels = rec.vessels.filter((rv) => vessels.some((v) => v.id === rv.vesselId));
       setLogistics((l) => ({
         ...l,
         crew: rec.crew,
-        selectedVehicleIds: rec.vehicleIds,
-        selectedVessels: rec.vessels,
+        selectedVehicleIds: validVehicleIds,
+        selectedVessels: validVessels,
       }));
       return next;
     });
     setIsCartOpen(true);
   };
 
-  // Flexible +1 / -1 / exact number input (min 1 plate, never forces multiples of 25)
   const updateCartItemPlates = (cartItemId: string, plates: number) => {
     const safe = Math.max(1, Math.round(plates));
     setCartPackages((prev) =>
@@ -425,6 +448,7 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleVehicle = (vehicleId: string) => {
+    if (!vehicles.some((v) => v.id === vehicleId)) return;
     setLogistics((prev) => {
       const exists = prev.selectedVehicleIds.includes(vehicleId);
       return {
@@ -437,12 +461,13 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setDistanceKm = (km: number) => {
-    setLogistics((prev) => ({ ...prev, estimatedDistanceKm: Math.max(1, km) }));
+    setLogistics((prev) => ({ ...prev, estimatedDistanceKm: Math.max(1, Math.round(km)) }));
   };
 
   const updateVesselQty = (vesselId: string, qty: number) => {
     const inv = vessels.find((v) => v.id === vesselId);
-    const maxAvail = inv ? Math.max(0, inv.totalStock - inv.inUseAtEvents - inv.damagedOrRepair) : 99999;
+    if (!inv) return;
+    const maxAvail = Math.max(0, inv.totalStock - inv.inUseAtEvents - inv.damagedOrRepair);
     const clamped = Math.max(0, Math.min(Math.round(qty), maxAvail));
     setLogistics((prev) => {
       const exists = prev.selectedVessels.find((v) => v.vesselId === vesselId);
@@ -454,7 +479,6 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
           ),
         };
       }
-      if (!inv) return prev;
       return {
         ...prev,
         selectedVessels: [
@@ -474,19 +498,23 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   const addCustomMenuPackage = (pkg: MenuPackage) => setMenus((prev) => [pkg, ...prev]);
   const updateMenuPackage = (pkg: MenuPackage) =>
     setMenus((prev) => prev.map((m) => (m.id === pkg.id ? pkg : m)));
-  const deleteMenuPackage = (id: string) =>
+  const deleteMenuPackage = (id: string) => {
     setMenus((prev) => prev.filter((m) => m.id !== id));
+    setCartPackages((prev) => prev.filter((c) => c.packageId !== id));
+  };
 
   const addCustomDish = (dish: DishItem) => setCustomDishes((prev) => [dish, ...prev]);
   const deleteCustomDish = (id: string) =>
     setCustomDishes((prev) => prev.filter((d) => d.id !== id));
 
-  // Vessels CRUD
+  // Vessels CRUD (cleans up stale selectedVessels references)
   const addVesselItem = (item: VesselInventoryItem) => setVessels((prev) => [item, ...prev]);
   const updateVesselItem = (item: VesselInventoryItem) =>
     setVessels((prev) => prev.map((v) => (v.id === item.id ? item : v)));
-  const deleteVesselItem = (id: string) =>
+  const deleteVesselItem = (id: string) => {
     setVessels((prev) => prev.filter((v) => v.id !== id));
+    setLogistics((prev) => removeVesselFromLogistics(prev, id));
+  };
   const adjustVesselStock = (vesselId: string, delta: number) => {
     setVessels((prev) =>
       prev.map((v) =>
@@ -495,12 +523,14 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  // Vehicles CRUD
+  // Vehicles CRUD (cleans up stale selectedVehicleIds references)
   const addVehicle = (vehicle: TransportVehicle) => setVehicles((prev) => [vehicle, ...prev]);
   const updateVehicle = (vehicle: TransportVehicle) =>
     setVehicles((prev) => prev.map((v) => (v.id === vehicle.id ? vehicle : v)));
-  const deleteVehicle = (id: string) =>
+  const deleteVehicle = (id: string) => {
     setVehicles((prev) => prev.filter((v) => v.id !== id));
+    setLogistics((prev) => removeVehicleFromLogistics(prev, id));
+  };
 
   // Staff CRUD
   const addStaffMember = (member: StaffMember) => setStaff((prev) => [member, ...prev]);
@@ -579,7 +609,11 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
   const deleteCashSettlement = (id: string) =>
     setSettlements((prev) => prev.filter((s) => s.id !== id));
 
-  const placeOrder = (input: CheckoutInput): CateringOrder => {
+  const placeOrder = (input: CheckoutInput): CateringOrder | null => {
+    if (cartPackages.length === 0 || totalCartPlates <= 0) {
+      return null;
+    }
+
     const orderSeq = 1045 + orders.length;
     const orderNumber = `GC-2026-${orderSeq}`;
     const promoDiscount =
@@ -604,6 +638,13 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
           : 0;
     const estimatedProfit = Math.round(grandTotal * 0.38);
 
+    const validVehicleIds = logistics.selectedVehicleIds.filter((id) =>
+      vehicles.some((v) => v.id === id)
+    );
+    const validVessels = logistics.selectedVessels.filter(
+      (v) => v.quantity > 0 && vessels.some((inv) => inv.id === v.vesselId)
+    );
+
     const newOrder: CateringOrder = {
       id: `ord-${Date.now()}`,
       orderNumber,
@@ -611,18 +652,18 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       eventDate: input.eventDate,
       mealSlot: input.mealSlot,
       eventType: input.eventType,
-      clientName: input.clientName,
-      clientPhone: input.clientPhone,
-      venueName: input.venueName,
-      venueAddress: input.venueAddress,
+      clientName: input.clientName.trim(),
+      clientPhone: input.clientPhone.trim(),
+      venueName: input.venueName.trim(),
+      venueAddress: input.venueAddress.trim(),
       kitchenBranch: input.kitchenBranch,
       totalPlates: totalCartPlates,
       packages: [...cartPackages],
       crew: [...logistics.crew],
       totalPeopleInvolved,
-      vehicleIds: [...logistics.selectedVehicleIds],
+      vehicleIds: validVehicleIds,
       distanceKm: logistics.estimatedDistanceKm,
-      vessels: logistics.selectedVessels.filter((v) => v.quantity > 0),
+      vessels: validVessels,
       menuSubtotal: pricingBreakdown.menuSubtotal,
       crewCost: pricingBreakdown.crewCost,
       transportCost: pricingBreakdown.transportCost,
@@ -643,7 +684,7 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       const settlement: CashSettlement = {
         id: `cs-${Date.now()}`,
         orderNumber,
-        clientName: input.clientName,
+        clientName: input.clientName.trim(),
         date: new Date().toISOString().slice(0, 10),
         type: input.paymentPlan === "Full Payment" ? "Full Payment" : "40% Advance",
         method:
@@ -659,20 +700,20 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
       setSettlements((prev) => [settlement, ...prev]);
     }
 
-    const firstVehicle = vehicles.find((v) => v.id === logistics.selectedVehicleIds[0]);
-    const totalVesselUnits = logistics.selectedVessels.reduce((s, v) => s + v.quantity, 0);
+    const firstVehicle = vehicles.find((v) => v.id === validVehicleIds[0]);
+    const totalVesselUnits = validVessels.reduce((s, v) => s + v.quantity, 0);
     const newTransfer: StockTransfer = {
       id: `tr-${Date.now()}`,
       transferCode: `TRF-2026-${311 + transfers.length}`,
       fromLocation: input.kitchenBranch,
-      toVenueOrHub: input.venueName,
+      toVenueOrHub: input.venueName.trim(),
       orderNumber,
       itemsCount: totalVesselUnits,
-      vesselsSummary: logistics.selectedVessels
-        .filter((v) => v.quantity > 0)
-        .slice(0, 3)
-        .map((v) => `${v.quantity} ${v.name.split(" ")[0]}`)
-        .join(", "),
+      vesselsSummary:
+        validVessels
+          .slice(0, 3)
+          .map((v) => `${v.quantity} ${v.name.split(" ")[0]}`)
+          .join(", ") || "Standard Event Kit",
       vehicleNumber: firstVehicle ? firstVehicle.vehicleNumber : "AP 39 GC 1104",
       dispatchedBy: ROLE_CONFIGS[activeRole].personName,
       dispatchTime: `${input.eventDate} (${input.mealSlot})`,
@@ -683,7 +724,7 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
 
     setVessels((prev) =>
       prev.map((inv) => {
-        const booked = logistics.selectedVessels.find((v) => v.vesselId === inv.id);
+        const booked = validVessels.find((v) => v.vesselId === inv.id);
         if (!booked) return inv;
         return { ...inv, inUseAtEvents: inv.inUseAtEvents + booked.quantity };
       })
@@ -691,7 +732,7 @@ export function CateringProvider({ children }: { children: React.ReactNode }) {
 
     setVehicles((prev) =>
       prev.map((veh) =>
-        logistics.selectedVehicleIds.includes(veh.id) ? { ...veh, status: "En Route" } : veh
+        validVehicleIds.includes(veh.id) ? { ...veh, status: "En Route" } : veh
       )
     );
 

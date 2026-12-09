@@ -12,6 +12,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import { useCatering } from "@/context/CateringContext";
 import { formatINR, ROLE_CONFIGS } from "@/lib/rbac";
@@ -26,9 +27,11 @@ export function KitchensView() {
     deleteKitchenBranch,
   } = useCatering();
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<KitchenBranch | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<KitchenBranch | null>(null);
   const [form, setForm] = useState<Omit<KitchenBranch, "id">>({
     name: "",
     city: "Visakhapatnam",
@@ -80,7 +83,11 @@ export function KitchensView() {
     e.preventDefault();
     if (!form.name.trim()) return;
     if (editing) {
-      updateKitchenBranch({ ...form, id: editing.id });
+      updateKitchenBranch({
+        ...form,
+        id: editing.id,
+        monthlyRevenue: roleConfig.canEditPricing ? form.monthlyRevenue : editing.monthlyRevenue,
+      });
     } else {
       addKitchenBranch({ ...form, id: `k-${Date.now()}` });
     }
@@ -104,6 +111,7 @@ export function KitchensView() {
             {kitchens.reduce((s, k) => s + k.dailyPlateCapacity, 0).toLocaleString("en-IN")} Plates
           </span>
           <button
+            type="button"
             onClick={openCreate}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
           >
@@ -123,7 +131,7 @@ export function KitchensView() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
                   <Building2 className="h-5 w-5" />
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       k.status === "Peak Load"
@@ -134,16 +142,18 @@ export function KitchensView() {
                     {k.status}
                   </span>
                   <button
+                    type="button"
                     onClick={() => openEdit(k)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
-                    title="Edit kitchen"
+                    aria-label={`Edit ${k.name}`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
-                    onClick={() => deleteKitchenBranch(k.id)}
+                    type="button"
+                    onClick={() => setPendingDelete(k)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    title="Delete kitchen"
+                    aria-label={`Delete ${k.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -183,7 +193,7 @@ export function KitchensView() {
                 <span className="text-slate-500">FSSAI License</span>
                 <span className="font-mono text-[11px] text-slate-600">{k.fssaiLicense}</span>
               </div>
-              {roleConfig.canViewRevenue && (
+              {canSeeFinancials && (
                 <div className="flex justify-between border-t border-slate-200 pt-2">
                   <span className="text-slate-500">Monthly Revenue</span>
                   <span className="font-bold text-teal-700">{formatINR(k.monthlyRevenue)}</span>
@@ -223,6 +233,7 @@ export function KitchensView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Hub Type</label>
             <select
+              aria-label="Kitchen hub type"
               value={form.type}
               onChange={(e) =>
                 setForm({ ...form, type: e.target.value as KitchenBranch["type"] })
@@ -268,6 +279,7 @@ export function KitchensView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Status</label>
             <select
+              aria-label="Kitchen status"
               value={form.status}
               onChange={(e) =>
                 setForm({ ...form, status: e.target.value as KitchenBranch["status"] })
@@ -297,7 +309,21 @@ export function KitchensView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          {roleConfig.canEditPricing && canSeeFinancials && (
+            <div className="sm:col-span-2">
+              <label className="mb-1 block font-semibold text-slate-700">
+                Monthly Revenue Target (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={form.monthlyRevenue}
+                onChange={(e) => setForm({ ...form, monthlyRevenue: Number(e.target.value) || 0 })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -314,6 +340,17 @@ export function KitchensView() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Kitchen Hub"
+        itemName={pendingDelete?.name || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteKitchenBranch(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
@@ -327,9 +364,11 @@ export function CountersView() {
     deleteServiceCounter,
   } = useCatering();
   const roleConfig = ROLE_CONFIGS[activeRole];
+  const canSeeFinancials = roleConfig.canViewRevenue && roleConfig.canViewFinancialTotals;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceCounter | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ServiceCounter | null>(null);
   const [form, setForm] = useState<Omit<ServiceCounter, "id">>({
     name: "",
     stationType: "Live Chaat",
@@ -372,9 +411,17 @@ export function CountersView() {
     e.preventDefault();
     if (!form.name.trim()) return;
     if (editing) {
-      updateServiceCounter({ ...form, id: editing.id });
+      updateServiceCounter({
+        ...form,
+        id: editing.id,
+        setupFee: roleConfig.canEditPricing ? form.setupFee : editing.setupFee,
+      });
     } else {
-      addServiceCounter({ ...form, id: `cnt-${Date.now()}` });
+      addServiceCounter({
+        ...form,
+        id: `cnt-${Date.now()}`,
+        setupFee: roleConfig.canEditPricing ? form.setupFee : 5000,
+      });
     }
     setModalOpen(false);
   };
@@ -391,6 +438,7 @@ export function CountersView() {
           </p>
         </div>
         <button
+          type="button"
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
         >
@@ -423,16 +471,18 @@ export function CountersView() {
                     {c.status}
                   </span>
                   <button
+                    type="button"
                     onClick={() => openEdit(c)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
-                    title="Edit counter"
+                    aria-label={`Edit ${c.name}`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
-                    onClick={() => deleteServiceCounter(c.id)}
+                    type="button"
+                    onClick={() => setPendingDelete(c)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    title="Delete counter"
+                    aria-label={`Delete ${c.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -457,7 +507,7 @@ export function CountersView() {
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{c.assignedEvent}</span>
               </div>
-              {roleConfig.canViewRevenue && (
+              {canSeeFinancials && (
                 <div className="flex justify-between border-t border-slate-200 pt-2">
                   <span className="text-slate-500">Counter Setup Fee</span>
                   <span className="flex items-center gap-1 font-bold text-amber-700">
@@ -490,6 +540,7 @@ export function CountersView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Station Type</label>
             <select
+              aria-label="Counter station type"
               value={form.stationType}
               onChange={(e) =>
                 setForm({ ...form, stationType: e.target.value as ServiceCounter["stationType"] })
@@ -507,6 +558,7 @@ export function CountersView() {
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Status</label>
             <select
+              aria-label="Counter status"
               value={form.status}
               onChange={(e) =>
                 setForm({ ...form, status: e.target.value as ServiceCounter["status"] })
@@ -528,18 +580,22 @@ export function CountersView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div>
-            <label className="mb-1 block font-semibold text-slate-700">Setup Fee (₹)</label>
-            <input
-              type="number"
-              min={0}
-              value={form.setupFee}
-              onChange={(e) => setForm({ ...form, setupFee: Number(e.target.value) || 0 })}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-          </div>
+          {roleConfig.canEditPricing && canSeeFinancials && (
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">Setup Fee (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={form.setupFee}
+                onChange={(e) => setForm({ ...form, setupFee: Number(e.target.value) || 0 })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
+          )}
           <div className="sm:col-span-2">
-            <label className="mb-1 block font-semibold text-slate-700">Vessels & Setup Required</label>
+            <label className="mb-1 block font-semibold text-slate-700">
+              Vessels & Setup Required
+            </label>
             <input
               required
               value={form.vesselsNeeded}
@@ -548,7 +604,9 @@ export function CountersView() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block font-semibold text-slate-700">Assigned Event / Location</label>
+            <label className="mb-1 block font-semibold text-slate-700">
+              Assigned Event / Location
+            </label>
             <input
               required
               value={form.assignedEvent}
@@ -556,7 +614,7 @@ export function CountersView() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
             />
           </div>
-          <div className="flex justify-end gap-2 sm:col-span-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -573,6 +631,17 @@ export function CountersView() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Service Counter"
+        itemName={pendingDelete?.name || ""}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteServiceCounter(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
